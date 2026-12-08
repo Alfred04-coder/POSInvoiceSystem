@@ -1,0 +1,119 @@
+﻿@model IEnumerable<POSInvoiceSystem.Models.Branch>
+
+@{
+    ViewData["Title"] = "Branches";
+}
+
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Branch Management</h2>
+            <p class="text-muted">Manage branches across your businesses.</p>
+        </div>
+
+        <a asp-action="Create" class="btn btn-success">
+            + Add Branch
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body table-responsive">
+
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Business</th>
+                        <th>Branch</th>
+                        <th>Phone</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-4">
+                                No branches registered yet.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var count = 1;
+
+                        foreach (var branch in Model)
+                        {
+                            <tr>
+                                <td>@count</td>
+                                <td>@branch.Company.CompanyName</td>
+                                <td>@branch.BranchName</td>
+                                <td>@branch.PhoneNumber</td>
+                                <td>
+                                    @if (branch.IsMainBranch)
+                                    {
+                                        <span class="badge bg-primary">Main Branch</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Sub Branch</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (branch.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <a asp-action="Edit"
+                                       asp-route-id="@branch.BranchId"
+                                       class="btn btn-sm btn-primary">
+                                        Edit
+                                    </a>
+
+                                    @if (branch.IsActive)
+                                    {
+                                        <form asp-action="Deactivate"
+                                              asp-route-id="@branch.BranchId"
+                                              method="post"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Deactivate this branch?');">
+                                            @Html.AntiForgeryToken()
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-danger">
+                                                Deactivate
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+
+                            count++;
+                        }
+                    }
+                </tbody>
+            </table>
+
+        </div>
+    </div>
+</div>

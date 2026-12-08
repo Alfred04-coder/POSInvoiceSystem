@@ -1,0 +1,119 @@
+﻿@model IEnumerable<POSInvoiceSystem.Models.Product>
+
+@{
+    ViewData["Title"] = "Products";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Product Management</h2>
+            <p class="text-muted">Manage products and their selling prices.</p>
+        </div>
+
+        <a asp-action="Create" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> Add Product
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Product</th>
+                            <th>Business</th>
+                            <th>Category</th>
+                            <th>SKU</th>
+                            <th>Barcode</th>
+                            <th>Cost Price</th>
+                            <th>Selling Price</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            @foreach (var product in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <img src="@(string.IsNullOrEmpty(product.ImagePath)
+                                                                 ? "/images/no-product.png"
+                                                                 : product.ImagePath)"
+                                     alt="@product.ProductName"
+                                     style="width:55px;height:55px;object-fit:contain;border-radius:8px;"
+                                     onerror="this.src='/images/no-product.png'" />
+                            </td>
+                                    <td>@product.ProductName</td>
+                                    <td>@product.Company?.CompanyName</td>
+                                    <td>@product.Category?.CategoryName</td>
+                                    <td>@product.SKU</td>
+                                    <td>@product.Barcode</td>
+                                    <td>GH₵ @product.CostPrice.ToString("N2")</td>
+                                    <td>GH₵ @product.SellingPrice.ToString("N2")</td>
+                                    <td>
+                                        @if (product.IsActive)
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inactive</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <a asp-action="Edit"
+                                           asp-route-id="@product.ProductId"
+                                           class="btn btn-sm btn-primary">
+                                            Edit
+                                        </a>
+
+                                        @if (product.IsActive)
+                                        {
+                                            <form asp-action="Deactivate"
+                                                  asp-route-id="@product.ProductId"
+                                                  method="post"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Deactivate this product?');">
+                                                @Html.AntiForgeryToken()
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-danger">
+                                                    Deactivate
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9"
+                                    class="text-center text-muted py-4">
+                                    No products registered yet.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

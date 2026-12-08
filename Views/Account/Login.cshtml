@@ -1,0 +1,560 @@
+﻿@model POSInvoiceSystem.ViewModels.LoginViewModel
+
+@{
+    ViewData["Title"] = "Login";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login - POSInvoiceSystem</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet" />
+
+    <style>
+ 
+        :root {
+            --ink: #0f2a43;
+            --ink-soft: #1b3d5c;
+            --teal: #0e9f8e;
+            --teal-dark: #0b7f72;
+            --amber: #f5b63c;
+            --paper: #f6f8fa;
+            --line: #dde4ea;
+            --muted: #5f7285;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--paper);
+            color: var(--ink);
+            min-height: 100vh;
+        }
+
+        .login-shell {
+            display: grid;
+            grid-template-columns: 1.05fr 1fr;
+            min-height: 100vh;
+        }
+
+        /* ---------- Left: brand + printing receipt ---------- */
+        .brand-panel {
+            position: relative;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(14, 159, 142, .35), transparent 45%),
+                linear-gradient(160deg, var(--ink) 0%, var(--ink-soft) 100%);
+            color: #fff;
+            padding: 3rem 3.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        .brand-logo {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: .2px;
+        }
+
+        .brand-logo .mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--teal);
+            display: grid;
+            place-items: center;
+            font-size: 1.3rem;
+            box-shadow: 0 8px 20px rgba(14, 159, 142, .45);
+        }
+
+        .brand-copy h1 {
+            font-weight: 800;
+            font-size: clamp(2rem, 3.2vw, 2.9rem);
+            line-height: 1.12;
+            max-width: 15ch;
+            margin-bottom: 1rem;
+        }
+
+        .brand-copy p {
+            color: rgba(255, 255, 255, .72);
+            max-width: 38ch;
+            margin: 0;
+        }
+
+        /* receipt printer */
+        .printer {
+            position: relative;
+            width: 290px;
+            margin: 2rem auto 0;
+        }
+
+        .printer-slot {
+            height: 16px;
+            border-radius: 10px;
+            background: #07182a;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, .35), inset 0 -2px 0 rgba(255, 255, 255, .08);
+            position: relative;
+            z-index: 2;
+        }
+
+        .receipt-window {
+            overflow: hidden;
+            height: 270px;
+            margin-top: -8px;
+        }
+
+        .receipt {
+            background: #fff;
+            color: #1c2733;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: .78rem;
+            padding: 1.3rem 1.2rem 1.6rem;
+            margin: 0 12px;
+            border-radius: 0 0 4px 4px;
+            transform: translateY(-100%);
+            animation: print 2.2s cubic-bezier(.3, .7, .2, 1) .5s forwards;
+            box-shadow: 0 18px 30px rgba(0, 0, 0, .3);
+            -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+            mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+            padding-bottom: 2rem;
+        }
+
+        .receipt-title {
+            text-align: center;
+            font-weight: 500;
+            margin-bottom: .6rem;
+            padding-bottom: .6rem;
+            border-bottom: 1px dashed #b9c4cd;
+        }
+
+        .receipt-row {
+            display: flex;
+            justify-content: space-between;
+            padding: .18rem 0;
+            opacity: 0;
+            animation: lineIn .35s ease forwards;
+        }
+
+        .receipt-row:nth-of-type(2) { animation-delay: 1.2s; }
+        .receipt-row:nth-of-type(3) { animation-delay: 1.5s; }
+        .receipt-row:nth-of-type(4) { animation-delay: 1.8s; }
+        .receipt-row:nth-of-type(5) { animation-delay: 2.1s; }
+
+        .receipt-total {
+            display: flex;
+            justify-content: space-between;
+            margin-top: .6rem;
+            padding-top: .6rem;
+            border-top: 1px dashed #b9c4cd;
+            font-weight: 500;
+            opacity: 0;
+            animation: lineIn .35s ease 2.5s forwards;
+        }
+
+        .receipt-total .amount {
+            color: var(--teal-dark);
+            font-weight: 500;
+        }
+
+        .receipt-paid {
+            text-align: center;
+            margin-top: .7rem;
+            color: var(--teal-dark);
+            opacity: 0;
+            animation: lineIn .35s ease 2.9s forwards;
+        }
+
+        @@keyframes print {
+            to { transform: translateY(0); }
+        }
+
+        @@keyframes lineIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: none; }
+        }
+
+        .brand-foot {
+            color: rgba(255, 255, 255, .5);
+            font-size: .82rem;
+        }
+
+        /* ---------- Right: form ---------- */
+        .form-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2.5rem 1.5rem;
+        }
+
+        .form-wrap {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .mobile-brand {
+            display: none;
+            align-items: center;
+            gap: .6rem;
+            font-weight: 800;
+            margin-bottom: 2rem;
+        }
+
+        .mobile-brand .mark {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--teal);
+            color: #fff;
+            display: grid;
+            place-items: center;
+        }
+
+        .form-wrap h2 {
+            font-weight: 800;
+            font-size: 1.9rem;
+            margin-bottom: .35rem;
+        }
+
+        .form-wrap .sub {
+            color: var(--muted);
+            margin-bottom: 2rem;
+        }
+
+        .form-floating > .form-control {
+            border: 1.5px solid var(--line);
+            border-radius: 12px;
+            background: #fff;
+            height: 3.6rem;
+            transition: border-color .2s ease, box-shadow .2s ease;
+        }
+
+        .form-floating > label {
+            color: var(--muted);
+        }
+
+        .form-control:focus {
+            border-color: var(--teal);
+            box-shadow: 0 0 0 .22rem rgba(14, 159, 142, .18);
+        }
+
+        .pw-wrap { position: relative; }
+
+        .pw-toggle {
+            position: absolute;
+            top: 50%;
+            right: .6rem;
+            transform: translateY(-50%);
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            z-index: 5;
+            transition: background .2s ease, color .2s ease;
+        }
+
+        .pw-toggle:hover { background: #eef3f6; color: var(--ink); }
+        .pw-toggle:focus-visible { outline: 2px solid var(--teal); }
+
+        .pw-wrap .form-control { padding-right: 3.4rem; }
+
+        .form-check-input {
+            width: 1.1rem;
+            height: 1.1rem;
+            border-color: #aebbc6;
+        }
+
+        .form-check-input:checked {
+            background-color: var(--teal);
+            border-color: var(--teal);
+        }
+
+        .form-check-input:focus {
+            box-shadow: 0 0 0 .22rem rgba(14, 159, 142, .18);
+            border-color: var(--teal);
+        }
+
+        .btn-login {
+            position: relative;
+            height: 3.4rem;
+            border: 0;
+            border-radius: 12px;
+            background: var(--teal);
+            color: #fff;
+            font-weight: 700;
+            letter-spacing: .2px;
+            overflow: hidden;
+            transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+            box-shadow: 0 10px 22px rgba(14, 159, 142, .32);
+        }
+
+        .btn-login:hover {
+            background: var(--teal-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 14px 26px rgba(14, 159, 142, .38);
+        }
+
+        .btn-login:active { transform: translateY(0); }
+
+        .btn-login:focus-visible {
+            outline: 3px solid var(--amber);
+            outline-offset: 2px;
+        }
+
+        .btn-login .label,
+        .btn-login .spinner-border {
+            transition: opacity .2s ease;
+        }
+
+        .btn-login .spinner-border {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 1.4rem;
+            height: 1.4rem;
+            border-width: .18em;
+            opacity: 0;
+        }
+
+        .btn-login.loading { pointer-events: none; }
+        .btn-login.loading .label { opacity: 0; }
+        .btn-login.loading .spinner-border { opacity: 1; }
+
+        .alert-box {
+            background: #fdecec;
+            border: 1px solid #f5c2c2;
+            color: #a12626;
+            border-radius: 12px;
+            padding: .75rem 1rem;
+            font-size: .9rem;
+            animation: shake .4s ease;
+        }
+
+        .alert-box:empty,
+        .validation-summary-valid { display: none; }
+
+        .alert-box ul { margin: 0; padding-left: 1.1rem; }
+
+        .field-validation-error {
+            display: block;
+            margin-top: .3rem;
+            font-size: .85rem;
+        }
+
+        .secure-note {
+            margin-top: 1.75rem;
+            text-align: center;
+            color: var(--muted);
+            font-size: .82rem;
+        }
+
+        /* one entrance for the form */
+        .rise {
+            opacity: 0;
+            transform: translateY(14px);
+            animation: rise .6s cubic-bezier(.2, .7, .2, 1) forwards;
+        }
+
+        .rise:nth-child(1) { animation-delay: .05s; }
+        .rise:nth-child(2) { animation-delay: .12s; }
+        .rise:nth-child(3) { animation-delay: .19s; }
+        .rise:nth-child(4) { animation-delay: .26s; }
+        .rise:nth-child(5) { animation-delay: .33s; }
+        .rise:nth-child(6) { animation-delay: .4s; }
+
+        @@keyframes rise {
+            to { opacity: 1; transform: none; }
+        }
+
+        @@keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* ---------- Responsive ---------- */
+        @@media (max-width: 991.98px) {
+            .login-shell { grid-template-columns: 1fr; }
+            .brand-panel { display: none; }
+            .mobile-brand { display: flex; }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important;
+                animation-delay: 0s !important;
+                transition-duration: .01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="login-shell">
+
+        <!-- Brand side -->
+        <section class="brand-panel" aria-hidden="true">
+            <div class="brand-logo">
+                <span class="mark"><i class="bi bi-receipt"></i></span>
+                POS Invoice System
+            </div>
+
+            <div>
+                <div class="brand-copy">
+                    <h1>Every sale, billed in seconds.</h1>
+                    <p>Ring up orders, print invoices and track your daily sales from one place.</p>
+                </div>
+
+                <div class="printer">
+                    <div class="printer-slot"></div>
+                    <div class="receipt-window">
+                        <div class="receipt">
+                            <div class="receipt-title">INVOICE #0148</div>
+                            <div class="receipt-row"><span>2 x Cappuccino</span><span>9.00</span></div>
+                            <div class="receipt-row"><span>1 x Croissant</span><span>3.50</span></div>
+                            <div class="receipt-row"><span>3 x Iced Tea</span><span>10.50</span></div>
+                            <div class="receipt-row"><span>1 x Club Sandwich</span><span>7.00</span></div>
+                            <div class="receipt-total"><span>TOTAL</span><span class="amount">30.00</span></div>
+                            <div class="receipt-paid">PAID - THANK YOU</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="brand-foot">&copy; @DateTime.Now.Year POSInvoiceSystem</div>
+        </section>
+
+        <!-- Form side -->
+        <section class="form-panel">
+            <div class="form-wrap">
+
+                <div class="mobile-brand rise">
+                    <span class="mark"><i class="bi bi-receipt"></i></span>
+                    POS Invoice System
+                </div>
+
+                <div class="rise">
+                    <h2>Welcome back</h2>
+                    <p class="sub">Sign in to start selling.</p>
+                </div>
+
+                <form asp-controller="Account"
+                      asp-action="Login"
+                      method="post"
+                      id="loginForm"
+                      novalidate>
+
+                    <div asp-validation-summary="ModelOnly"
+                         class="alert-box mb-3 rise"></div>
+
+                    <div class="form-floating mb-3 rise">
+                        <input asp-for="Email"
+                               class="form-control"
+                               placeholder="name@example.com"
+                               autocomplete="username"
+                               autofocus />
+                        <label asp-for="Email">Email</label>
+                        <span asp-validation-for="Email"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3 rise">
+                        <div class="pw-wrap">
+                            <div class="form-floating">
+                                <input asp-for="Password"
+                                       class="form-control"
+                                       placeholder="Password"
+                                       autocomplete="current-password" />
+                                <label asp-for="Password">Password</label>
+                            </div>
+                            <button type="button"
+                                    class="pw-toggle"
+                                    id="pwToggle"
+                                    aria-label="Show password">
+                                <i class="bi bi-eye" id="pwIcon"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="form-check mb-4 rise">
+                        <input asp-for="RememberMe"
+                               class="form-check-input" />
+                        <label asp-for="RememberMe"
+                               class="form-check-label">
+                            Keep me signed in
+                        </label>
+                    </div>
+
+                    <div class="rise">
+                        <button type="submit"
+                                class="btn btn-login w-100"
+                                id="loginBtn">
+                            <span class="label">Sign in</span>
+                            <span class="spinner-border" role="status" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </form>
+
+                <p class="secure-note rise">
+                    <i class="bi bi-shield-lock me-1"></i>
+                    Your session is encrypted and secure.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery-validation@1.19.5/dist/jquery.validate.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery-validation-unobtrusive@4.0.0/dist/jquery.validate.unobtrusive.min.js"></script>
+
+    <script>
+        (function () {
+            // Show / hide password
+            var pw = document.getElementById('Password');
+            var toggle = document.getElementById('pwToggle');
+            var icon = document.getElementById('pwIcon');
+
+            toggle.addEventListener('click', function () {
+                var show = pw.type === 'password';
+                pw.type = show ? 'text' : 'password';
+                icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+                toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                pw.focus();
+            });
+
+            // Loading state once the form is valid
+            var form = $('#loginForm');
+            var btn = document.getElementById('loginBtn');
+
+            form.on('submit', function () {
+                if (form.valid()) {
+                    btn.classList.add('loading');
+                }
+            });
+
+            // Reset button if the user comes back via the browser's back button
+            window.addEventListener('pageshow', function () {
+                btn.classList.remove('loading');
+            });
+        })();
+    </script>
+</body>
+</html>

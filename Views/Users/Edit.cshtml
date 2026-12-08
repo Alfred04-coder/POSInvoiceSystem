@@ -1,0 +1,141 @@
+﻿@model POSInvoiceSystem.ViewModels.UserViewModel
+
+@{
+    ViewData["Title"] = "Edit Staff";
+}
+
+<div class="container-fluid">
+    <h2 class="mb-2">Edit Staff Member</h2>
+    <p class="text-muted mb-4">Update staff account information.</p>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+
+                <input asp-for="Id" type="hidden" />
+                <input asp-for="Role" type="hidden" />
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger mb-3"></div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" />
+                        <span asp-validation-for="Email"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Password"
+                               class="form-label">New Password (Optional)</label>
+                        <input asp-for="Password"
+                               class="form-control"
+                               placeholder="Leave blank to keep current password" />
+                        <span asp-validation-for="Password"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CompanyId"
+                               class="form-label">Business</label>
+                        <select asp-for="CompanyId"
+                                asp-items="ViewBag.Companies"
+                                class="form-select">
+                            <option value="">Select Business</option>
+                        </select>
+                        <span asp-validation-for="CompanyId"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="BranchId"
+                               class="form-label">Branch</label>
+                        <select asp-for="BranchId"
+                                asp-items="ViewBag.Branches"
+                                class="form-select">
+                            <option value="">Select Branch</option>
+                        </select>
+                        <span asp-validation-for="BranchId"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <div class="form-check mt-4">
+                            <input asp-for="IsActive"
+                                   class="form-check-input" />
+                            <label asp-for="IsActive"
+                                   class="form-check-label">
+                                Active Account
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary">
+                        Save Changes
+                    </button>
+
+                    <a asp-action="Index" class="btn btn-secondary">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const companySelect = document.getElementById("CompanyId");
+            const branchSelect = document.getElementById("BranchId");
+
+            const selectedBranchId = '@Model.BranchId';
+
+            async function loadBranches() {
+                branchSelect.innerHTML =
+                    '<option value="">Select Branch</option>';
+
+                const companyId = companySelect.value;
+
+                if (!companyId) return;
+
+                const response = await fetch(
+                    '@Url.Action("GetBranches", "Users")?companyId=' + companyId
+                );
+
+                if (!response.ok) return;
+
+                const branches = await response.json();
+
+                branches.forEach(function (branch) {
+                    const option = document.createElement("option");
+                    option.value = branch.value;
+                    option.textContent = branch.text;
+
+                    if (String(branch.value) === selectedBranchId) {
+                        option.selected = true;
+                    }
+
+                    branchSelect.appendChild(option);
+                });
+            }
+
+            companySelect.addEventListener("change", loadBranches);
+            loadBranches();
+        });
+    </script>
+}
