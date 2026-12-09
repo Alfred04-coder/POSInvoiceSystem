@@ -1,0 +1,53 @@
+﻿@model POSInvoiceSystem.ViewModels.ProductStockViewModel
+
+@{
+    ViewData["Title"] = "Edit Product Stock";
+}
+
+<div class="container-fluid">
+    <h2 class="mb-4">Edit Stock Information</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form asp-action="Edit" method="post">
+
+                <input type="hidden" asp-for="ProductStockId" />
+                <input type="hidden" asp-for="CompanyId" />
+                <input type="hidden" asp-for="BranchId" />
+                <input type="hidden" asp-for="ProductId" />
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label class="form-label">Current Quantity</label>
+
+                    <input value="@Model.QuantityInStock"
+                           class="form-control"
+                           readonly />
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="ReorderLevel" class="form-label"></label>
+
+                    <input asp-for="ReorderLevel" class="form-control" />
+
+                    <span asp-validation-for="ReorderLevel"
+                          class="text-danger"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success">
+                    Update Stock Information
+                </button>
+
+                <a asp-action="Index" class="btn btn-secondary">
+                    Cancel
+                </a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,671 @@
+﻿@model POSInvoiceSystem.Models.Invoice
+
+@using POSInvoiceSystem.Models
+
+@{
+    ViewData["Title"] = "Invoice Details";
+
+    var payments = ViewBag.Payments as List<Payment>
+        ?? new List<Payment>();
+
+    var isPaid = Model.Balance <= 0;
+
+    var paymentBadge = Model.PaymentStatus == "Paid"
+        ? "inv-badge-success"
+        : Model.PaymentStatus == "Partially Paid"
+            ? "inv-badge-info"
+            : "inv-badge-warning";
+}
+
+<div class="container-fluid py-4 inv-page">
+
+    <!-- PAGE HEADER -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
+        <div>
+            <h2 class="fw-bold mb-0">Invoice Details</h2>
+            <p class="text-muted mb-0">@Model.InvoiceNumber</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a asp-controller="Invoices"
+               asp-action="Index"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+
+            <button onclick="window.print()" class="btn inv-btn-primary">
+                <i class="bi bi-printer"></i> Print Invoice
+            </button>
+        </div>
+    </div>
+
+    <!-- SUCCESS MESSAGE -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show no-print">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ERROR MESSAGE -->
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show no-print">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- INVOICE CONTENT -->
+    <div class="inv-sheet" id="invoiceContent">
+
+        <!-- Watermark stamp -->
+        @if (isPaid)
+        {
+            <div class="inv-stamp inv-stamp-paid">PAID</div>
+        }
+
+        <!-- HEADER BAND -->
+        <div class="inv-header">
+            <div class="row align-items-center g-3">
+
+                <div class="col-md-6">
+                    <h3 class="inv-company mb-1">@Model.Company?.CompanyName</h3>
+                    <p class="mb-0 inv-header-sub">
+                        <i class="bi bi-shop me-1"></i>@Model.Branch?.BranchName
+                    </p>
+                </div>
+
+                <div class="col-md-6 text-md-end">
+                    <div class="inv-title">INVOICE</div>
+                    <div class="inv-number">@Model.InvoiceNumber</div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="inv-body">
+
+            <!-- META + BILL TO -->
+            <div class="row g-4 mb-4">
+
+                <div class="col-md-5">
+                    <div class="inv-label">Bill to</div>
+                    <div class="inv-customer">
+                        @(Model.Sale?.Customer?.CustomerName ?? "Walk-in Customer")
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <div class="row g-3">
+
+                        <div class="col-6 col-sm-3">
+                            <div class="inv-label">Invoice date</div>
+                            <div class="inv-value">@Model.InvoiceDate.ToString("dd MMM yyyy")</div>
+                        </div>
+
+                        <div class="col-6 col-sm-3">
+                            <div class="inv-label">Due date</div>
+                            <div class="inv-value">@(Model.DueDate?.ToString("dd MMM yyyy") ?? "-")</div>
+                        </div>
+
+                        <div class="col-6 col-sm-3">
+                            <div class="inv-label">Status</div>
+                            <span class="inv-badge @(Model.Status == "Issued" ? "inv-badge-success" : "inv-badge-muted")">
+                                @Model.Status
+                            </span>
+                        </div>
+
+                        <div class="col-6 col-sm-3">
+                            <div class="inv-label">Payment</div>
+                            <span class="inv-badge @paymentBadge">
+                                @Model.PaymentStatus
+                            </span>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- INVOICE ITEMS -->
+            <div class="table-responsive">
+                <table class="table inv-table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th style="width:50px">#</th>
+                            <th>Product</th>
+                            <th class="text-center">Qty</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Discount</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @{
+                            var count = 1;
+                        }
+
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="text-muted">@count</td>
+                                <td class="fw-semibold">@item.Product?.ProductName</td>
+                                <td class="text-center">@item.Quantity</td>
+                                <td class="text-end">GH₵ @item.UnitPrice.ToString("N2")</td>
+                                <td class="text-end">GH₵ @item.Discount.ToString("N2")</td>
+                                <td class="text-end fw-semibold">GH₵ @item.TotalAmount.ToString("N2")</td>
+                            </tr>
+
+                            count++;
+                        }
+
+                    </tbody>
+
+                </table>
+            </div>
+
+            <!-- FINANCIAL SUMMARY -->
+            <div class="row justify-content-end mt-4">
+                <div class="col-lg-5 col-md-7">
+
+                    <div class="inv-summary">
+
+                        <div class="inv-summary-row">
+                            <span>Subtotal</span>
+                            <span>GH₵ @Model.SubTotal.ToString("N2")</span>
+                        </div>
+
+                        <div class="inv-summary-row">
+                            <span>Overall Discount</span>
+                            <span>- GH₵ @Model.Discount.ToString("N2")</span>
+                        </div>
+
+                        <div class="inv-summary-row">
+                            <span>Tax</span>
+                            <span>GH₵ @Model.TaxAmount.ToString("N2")</span>
+                        </div>
+
+                        <div class="inv-grand">
+                            <span>Grand Total</span>
+                            <span>GH₵ @Model.TotalAmount.ToString("N2")</span>
+                        </div>
+
+                        <div class="inv-summary-row">
+                            <span>Amount Paid</span>
+                            <span class="text-success fw-semibold">GH₵ @Model.AmountPaid.ToString("N2")</span>
+                        </div>
+
+                        <div class="inv-summary-row inv-balance">
+                            <span>Outstanding Balance</span>
+                            <span class="@(isPaid ? "text-success" : "text-danger")">
+                                GH₵ @Model.Balance.ToString("N2")
+                            </span>
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- PAYMENT HISTORY -->
+            <div class="mt-5">
+
+                <h5 class="inv-section-title">
+                    <i class="bi bi-clock-history me-1"></i> Payment History
+                </h5>
+
+                <div class="table-responsive">
+                    <table class="table inv-table align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Action</th>
+                                <th>Receipt No.</th>
+                                <th>Date</th>
+                                <th>Method</th>
+                                <th>Reference</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Balance After</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @if (payments.Any())
+                            {
+                                foreach (var payment in payments)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a asp-controller="Invoices"
+                                               asp-action="Receipt"
+                                               asp-route-id="@payment.PaymentId"
+                                               class="btn btn-sm btn-outline-primary">
+                                                View Receipt
+                                            </a>
+                                        </td>
+                                        <td class="fw-semibold">@payment.ReceiptNumber</td>
+                                        <td>@payment.PaymentDate.ToString("dd MMM yyyy")</td>
+                                        <td>@payment.PaymentMethod</td>
+                                        <td>@(payment.Reference ?? "-")</td>
+                                        <td class="text-end text-success fw-semibold">GH₵ @payment.Amount.ToString("N2")</td>
+                                        <td class="text-end">GH₵ @payment.BalanceAfterPayment.ToString("N2")</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">
+                                        <i class="bi bi-receipt d-block fs-3 mb-1"></i>
+                                        No payments recorded yet.
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="inv-footer text-center">
+
+                @if (isPaid)
+                {
+                    <div class="inv-footer-status text-success">
+                        <i class="bi bi-patch-check-fill"></i> Fully paid
+                    </div>
+                }
+                else
+                {
+                    <div class="inv-footer-status text-danger">
+                        <i class="bi bi-hourglass-split"></i> Payment outstanding
+                    </div>
+                }
+
+                <p class="fw-semibold mb-1">Thank you for your business!</p>
+
+                <small class="text-muted">Generated by Kwarteng Alfred</small>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- RECORD PAYMENT FORM -->
+    @if (!isPaid && Model.Status == "Issued")
+    {
+        <div class="inv-pay-card mt-4 no-print">
+
+            <h5 class="inv-section-title mb-3">
+                <i class="bi bi-cash-coin me-1"></i> Record Invoice Payment
+            </h5>
+
+            <form asp-controller="Invoices"
+                  asp-action="RecordPayment"
+                  method="post">
+
+                @Html.AntiForgeryToken()
+
+                <input type="hidden" name="InvoiceId" value="@Model.InvoiceId" />
+
+                <div class="row g-3">
+
+                    <!-- PAYMENT AMOUNT -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Payment Amount (GH₵)</label>
+
+                        <input type="number"
+                               name="Amount"
+                               class="form-control"
+                               min="0.01"
+                               max="@Model.Balance"
+                               step="0.01"
+                               required />
+
+                        <small class="text-muted">
+                            Outstanding: GH₵ @Model.Balance.ToString("N2")
+                        </small>
+                    </div>
+
+                    <!-- PAYMENT METHOD -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Payment Method</label>
+
+                        <select name="PaymentMethod" class="form-select" required>
+                            <option value="Cash">Cash</option>
+                            <option value="MoMo">Mobile Money</option>
+                            <option value="Bank">Bank</option>
+                        </select>
+                    </div>
+
+                    <!-- REFERENCE -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Reference</label>
+
+                        <input type="text"
+                               name="Reference"
+                               class="form-control"
+                               maxlength="100"
+                               placeholder="Optional reference" />
+                    </div>
+
+                    <!-- PAYMENT DATE -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Payment Date</label>
+
+                        <input type="date"
+                               name="PaymentDate"
+                               class="form-control"
+                               value="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               required />
+                    </div>
+
+                    <!-- SUBMIT -->
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-check-circle"></i> Record Payment
+                        </button>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    }
+
+</div>
+
+<style>
+    .inv-page {
+        --inv-ink: #1b2a41;
+        --inv-accent: #0f766e;
+        --inv-accent-soft: #e6f4f1;
+        --inv-line: #e3e8ee;
+        --inv-muted: #6b7a90;
+    }
+
+    /* Sheet */
+    .inv-sheet {
+        position: relative;
+        max-width: 960px;
+        margin: 0 auto;
+        background: #fff;
+        border: 1px solid var(--inv-line);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 10px 30px rgba(27, 42, 65, .08);
+    }
+
+    /* Header band */
+    .inv-header {
+        background: var(--inv-ink);
+        color: #fff;
+        padding: 2rem 2.5rem;
+        border-bottom: 5px solid var(--inv-accent);
+    }
+
+    .inv-company {
+        font-weight: 700;
+        letter-spacing: .2px;
+    }
+
+    .inv-header-sub {
+        color: rgba(255, 255, 255, .7);
+    }
+
+    .inv-title {
+        font-size: 2.2rem;
+        font-weight: 800;
+        letter-spacing: .25em;
+        line-height: 1;
+    }
+
+    .inv-number {
+        margin-top: .4rem;
+        color: rgba(255, 255, 255, .75);
+        font-size: 1rem;
+    }
+
+    .inv-body {
+        padding: 2.5rem;
+    }
+
+    /* Labels and values */
+    .inv-label {
+        font-size: .75rem;
+        font-weight: 600;
+        color: var(--inv-muted);
+        margin-bottom: .25rem;
+    }
+
+    .inv-value {
+        font-weight: 600;
+        color: var(--inv-ink);
+    }
+
+    .inv-customer {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--inv-ink);
+    }
+
+    /* Badges */
+    .inv-badge {
+        display: inline-block;
+        padding: .25rem .7rem;
+        font-size: .8rem;
+        font-weight: 600;
+        border-radius: 999px;
+    }
+
+    .inv-badge-success {
+        background: #dcf5e7;
+        color: #146c43;
+    }
+
+    .inv-badge-info {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .inv-badge-warning {
+        background: #fff1cc;
+        color: #8a5a00;
+    }
+
+    .inv-badge-muted {
+        background: #e9edf2;
+        color: #4b5a6e;
+    }
+
+    /* Tables */
+    .inv-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid var(--inv-line);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+        .inv-table thead th {
+            background: var(--inv-accent-soft);
+            color: var(--inv-ink);
+            font-size: .85rem;
+            font-weight: 700;
+            padding: .8rem 1rem;
+            border-bottom: 1px solid var(--inv-line);
+        }
+
+        .inv-table tbody td {
+            padding: .8rem 1rem;
+            border-bottom: 1px solid var(--inv-line);
+        }
+
+        .inv-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .inv-table tbody tr:nth-child(even) {
+            background: #fafbfc;
+        }
+
+    /* Summary */
+    .inv-summary {
+        border: 1px solid var(--inv-line);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .inv-summary-row {
+        display: flex;
+        justify-content: space-between;
+        padding: .7rem 1.1rem;
+        border-bottom: 1px solid var(--inv-line);
+    }
+
+        .inv-summary-row:last-child {
+            border-bottom: 0;
+        }
+
+    .inv-grand {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 1.1rem;
+        background: var(--inv-accent);
+        color: #fff;
+        font-size: 1.15rem;
+        font-weight: 700;
+    }
+
+    .inv-balance {
+        font-weight: 700;
+        background: #fafbfc;
+    }
+
+    /* Section titles */
+    .inv-section-title {
+        font-weight: 700;
+        color: var(--inv-ink);
+        margin-bottom: 1rem;
+    }
+
+    /* Footer */
+    .inv-footer {
+        margin-top: 3rem;
+        padding-top: 1.5rem;
+        border-top: 1px dashed var(--inv-line);
+    }
+
+    .inv-footer-status {
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin-bottom: .5rem;
+    }
+
+    /* Watermark stamp */
+    .inv-stamp {
+        position: absolute;
+        top: 42%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-18deg);
+        font-size: 7rem;
+        font-weight: 900;
+        letter-spacing: .1em;
+        padding: 0 2rem;
+        border: 10px solid;
+        border-radius: 16px;
+        opacity: .07;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .inv-stamp-paid {
+        color: #198754;
+    }
+
+    /* Primary button */
+    .inv-btn-primary {
+        background: var(--inv-ink);
+        color: #fff;
+        border: 0;
+    }
+
+        .inv-btn-primary:hover {
+            background: var(--inv-accent);
+            color: #fff;
+        }
+
+    /* Payment form card */
+    .inv-pay-card {
+        max-width: 960px;
+        margin-left: auto;
+        margin-right: auto;
+        background: #fff;
+        border: 1px solid var(--inv-line);
+        border-left: 5px solid var(--inv-accent);
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 14px rgba(27, 42, 65, .06);
+    }
+
+    @@media (max-width: 576px) {
+        .inv-header, .inv-body {
+            padding: 1.25rem;
+        }
+
+        .inv-stamp {
+            font-size: 4rem;
+        }
+    }
+
+    @@media print {
+
+        body * {
+            visibility: hidden;
+        }
+
+        #invoiceContent,
+        #invoiceContent * {
+            visibility: visible;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        #invoiceContent {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            max-width: none;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none !important;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+
+        .inv-header {
+            padding: 1.25rem 1.5rem;
+        }
+
+        .inv-body {
+            padding: 1.25rem 1.5rem;
+        }
+    }
+</style>

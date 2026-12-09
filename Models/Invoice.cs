@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace POSInvoiceSystem.Models
@@ -25,10 +26,22 @@ namespace POSInvoiceSystem.Models
 
         public DateTime? DueDate { get; set; }
 
+        // Financial summary
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal SubTotal { get; set; }
+
+        // Overall invoice discount.
+        // Individual item discounts remain in InvoiceItems.
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Discount { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal TaxAmount { get; set; }
+
         [Column(TypeName = "decimal(18,2)")]
         public decimal TotalAmount { get; set; }
 
-        // These are maintained from recorded Payment records.
+        // Maintained from recorded Payment records.
         [Column(TypeName = "decimal(18,2)")]
         public decimal AmountPaid { get; set; } = 0;
 

@@ -90,6 +90,12 @@
                    asp-action="Index">
                     <i class="bi bi-box-seam"></i><span>Products</span>
                 </a>
+                <a asp-controller="ProductStocks" class="menu-link @Active("ProductStocks")"
+                   asp-action="Index">
+                 
+                    <i class="bi bi-boxes"></i>
+                    <span>Product Stock</span>
+                </a>
 @*                 <a href="#" class="menu-link">
                     <i class="bi bi-tags"></i><span>Categories</span>
                 </a> *@
@@ -97,7 +103,11 @@
                    asp-action="Index">
                     <i class="bi bi-tags"></i><span>Categories</span>
                 </a>
-                <a href="#" class="menu-link">
+@*                 <a href="#" class="menu-link">
+                    <i class="bi bi-arrow-left-right"></i><span>Stock Transactions</span>
+                </a> *@
+                <a asp-controller="StockTransactions" class="menu-link @Active("StockTransactions")"
+                   asp-action="Index">
                     <i class="bi bi-arrow-left-right"></i><span>Stock Transactions</span>
                 </a>
 
@@ -117,7 +127,11 @@
                    asp-action="Index">
                     <i class="bi bi-truck"></i><span>Suppliers</span>
                 </a>
-                <a href="#" class="menu-link">
+@*                 <a href="#" class="menu-link">
+                    <i class="bi bi-bag"></i><span>Purchases</span>
+                </a> *@
+                <a asp-controller="Purchases" class="menu-link @Active("Purchases")"
+                   asp-action="Index">
                     <i class="bi bi-bag"></i><span>Purchases</span>
                 </a>
                 <a href="#" class="menu-link">

@@ -34,7 +34,9 @@ namespace POSInvoiceSystem.Models
 
         [StringLength(30)]
         public string Status { get; set; } = "Pending";
+        public bool IsReceived { get; set; } = false;
 
+        public DateTime? ReceivedDate { get; set; }
         public DateTime PurchaseDate { get; set; } = DateTime.UtcNow;
 
         public string? UserId { get; set; }
@@ -48,5 +50,7 @@ namespace POSInvoiceSystem.Models
 
         public ICollection<PurchaseItem> Items { get; set; }
             = new List<PurchaseItem>();
+        public ICollection<PurchasePayment> Payments { get; set; }
+    = new List<PurchasePayment>();
     }
 }

@@ -1,0 +1,105 @@
+﻿@model IEnumerable<POSInvoiceSystem.Models.Invoice>
+
+@{
+    ViewData["Title"] = "Invoices";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Invoices</h2>
+            <p class="text-muted mb-0">Manage your sales invoices.</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Invoice Number</th>
+                            <th>Date</th>
+                            <th>Business</th>
+                            <th>Branch</th>
+                            <th>Customer</th>
+                            <th>Total</th>
+                            <th>Paid</th>
+                            <th>Balance</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var invoice in Model)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">
+                                        @invoice.InvoiceNumber
+                                    </td>
+
+                                    <td>
+                                        @invoice.InvoiceDate.ToString("dd MMM yyyy")
+                                    </td>
+
+                                    <td>@invoice.Company?.CompanyName</td>
+
+                                    <td>@invoice.Branch?.BranchName</td>
+
+                                    <td>
+                                        @(invoice.Sale?.Customer?.CustomerName ?? "Walk-in Customer")
+                                    </td>
+
+                                    <td>GH₵ @invoice.TotalAmount.ToString("N2")</td>
+
+                                    <td>GH₵ @invoice.AmountPaid.ToString("N2")</td>
+
+                                    <td class="fw-semibold">
+                                        GH₵ @invoice.Balance.ToString("N2")
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-success">
+                                            @invoice.Status
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span class="badge @(invoice.PaymentStatus == "Paid" ? "bg-success" : "bg-warning text-dark")">
+                                            @invoice.PaymentStatus
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <a asp-controller="Invoices"
+                                           asp-action="Details"
+                                           asp-route-id="@invoice.InvoiceId"
+                                           class="btn btn-sm btn-primary">
+                                            View Invoice
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="11" class="text-center py-4 text-muted">
+                                    No invoices found.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>

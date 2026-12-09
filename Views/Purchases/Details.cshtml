@@ -1,0 +1,325 @@
+﻿@model POSInvoiceSystem.Models.Purchase
+
+@{
+    ViewData["Title"] = "Purchase Details";
+
+    var payments =
+        ViewBag.Payments as IEnumerable<POSInvoiceSystem.Models.PurchasePayment>
+        ?? Enumerable.Empty<POSInvoiceSystem.Models.PurchasePayment>();
+}
+
+<div class="container-fluid">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Purchase Details</h2>
+            <p class="text-muted mb-0">
+                Purchase Number: @Model.PurchaseNumber
+            </p>
+        </div>
+
+        <a asp-action="Index" class="btn btn-secondary">
+            Back to Purchases
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Success"]
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">
+            @TempData["Error"]
+        </div>
+    }
+
+    <!-- Purchase Information -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Purchase Information</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+
+                <div class="col-md-4 mb-3">
+                    <strong>Business:</strong>
+                    <div>@Model.Company.CompanyName</div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Branch:</strong>
+                    <div>@Model.Branch.BranchName</div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Supplier:</strong>
+                    <div>@Model.Supplier.SupplierName</div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Purchase Date:</strong>
+                    <div>@Model.PurchaseDate.ToString("dd/MM/yyyy")</div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Purchase Status:</strong>
+                    <div>
+                        @if (Model.Status == "Paid")
+                        {
+                            <span class="badge bg-success">Paid</span>
+                        }
+                        else if (Model.IsReceived)
+                        {
+                            <span class="badge bg-info">Received</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">Pending</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Received Date:</strong>
+                    <div>
+                        @(Model.ReceivedDate?.ToString("dd/MM/yyyy HH:mm") ?? "Not received")
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchase Items -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Purchased Products</h5>
+        </div>
+
+        <div class="card-body table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Unit Cost</th>
+                        <th>Total Cost</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@item.Product.ProductName</td>
+                            <td>@item.Quantity</td>
+                            <td>GH₵ @item.UnitCost.ToString("N2")</td>
+                            <td>GH₵ @item.TotalCost.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Purchase Summary -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Purchase Summary</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+
+                <div class="col-md-4 mb-3">
+                    <strong>Total Amount:</strong>
+                    <h5>GH₵ @Model.TotalAmount.ToString("N2")</h5>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Amount Paid:</strong>
+                    <h5 class="text-success">
+                        GH₵ @Model.AmountPaid.ToString("N2")
+                    </h5>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <strong>Outstanding Balance:</strong>
+                    <h5 class="text-danger">
+                        GH₵ @Model.Balance.ToString("N2")
+                    </h5>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Receive Purchase -->
+    @if (!Model.IsReceived)
+    {
+        <div class="card mb-4 border-warning">
+            <div class="card-body">
+                <h5>Receive Purchase</h5>
+
+                <p>
+                    Receiving this purchase will increase the branch's
+                    product stock and create stock IN transactions.
+                </p>
+
+                <form asp-action="Receive"
+                      asp-route-id="@Model.PurchaseId"
+                      method="post">
+
+                    @Html.AntiForgeryToken()
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            onclick="return confirm('Are you sure you want to receive this purchase?');">
+                        Receive Purchase
+                    </button>
+                </form>
+            </div>
+        </div>
+    }
+
+    <!-- Payment History -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Supplier Payment History</h5>
+        </div>
+
+        <div class="card-body table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Receipt Number</th>
+                        <th>Payment Date</th>
+                        <th>Payment Method</th>
+                        <th>Reference</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (payments.Any())
+                    {
+                        @foreach (var payment in payments)
+                        {
+                            <tr>
+                                <td>@payment.ReceiptNumber</td>
+                                <td>
+                                    @payment.PaymentDate.ToString("dd/MM/yyyy HH:mm")
+                                </td>
+                                <td>@payment.PaymentMethod</td>
+                                <td>@payment.Reference</td>
+                                <td>
+                                    GH₵ @payment.Amount.ToString("N2")
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center">
+                                No payments recorded yet.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Record Payment -->
+    @if (Model.IsReceived && Model.Balance > 0)
+    {
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Record Supplier Payment</h5>
+            </div>
+
+            <div class="card-body">
+
+                <form asp-action="RecordPayment" method="post">
+
+                    @Html.AntiForgeryToken()
+
+                    <input type="hidden"
+                           name="PurchaseId"
+                           value="@Model.PurchaseId" />
+
+                    <div class="row">
+
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">
+                                Payment Amount
+                            </label>
+
+                            <input type="number"
+                                   name="Amount"
+                                   class="form-control"
+                                   min="0.01"
+                                   max="@Model.Balance"
+                                   step="0.01"
+                                   required />
+
+                            <small class="text-muted">
+                                Outstanding balance:
+                                GH₵ @Model.Balance.ToString("N2")
+                            </small>
+                        </div>
+
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">
+                                Payment Method
+                            </label>
+
+                            <select name="PaymentMethod"
+                                    class="form-select"
+                                    required>
+
+                                <option value="Cash">Cash</option>
+                                <option value="MoMo">Mobile Money</option>
+                                <option value="Bank">Bank</option>
+
+                            </select>
+                        </div>
+
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">
+                                Reference
+                            </label>
+
+                            <input type="text"
+                                   name="Reference"
+                                   class="form-control"
+                                   maxlength="100"
+                                   placeholder="Optional transaction reference" />
+                        </div>
+
+                    </div>
+
+                    <button type="submit" class="btn btn-success">
+                        Record Payment
+                    </button>
+
+                </form>
+
+            </div>
+        </div>
+    }
+
+    @if (Model.Status == "Paid")
+    {
+        <div class="alert alert-success">
+            This purchase has been fully paid.
+        </div>
+    }
+
+</div>

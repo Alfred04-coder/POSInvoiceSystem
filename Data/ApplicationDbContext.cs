@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using POSInvoiceSystem.Models;
+using System.Reflection.Emit;
 
 namespace POSInvoiceSystem.Data
 {
@@ -30,6 +31,7 @@ namespace POSInvoiceSystem.Data
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Expense> Expenses { get; set; }
         public DbSet<ExpenseCategory> ExpenseCategories { get; set; }
+        public DbSet<PurchasePayment> PurchasePayments { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -391,6 +393,19 @@ namespace POSInvoiceSystem.Data
                     c.CompanyId,
                     c.ExpenseCategoryId
                 })
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+            builder.Entity<PurchasePayment>()
+               .HasOne(p => p.Company)
+               .WithMany()
+               .HasForeignKey(p => p.CompanyId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<PurchasePayment>()
+                .HasOne(p => p.Purchase)
+                .WithMany(p => p.Payments)
+                .HasForeignKey(p => p.PurchaseId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

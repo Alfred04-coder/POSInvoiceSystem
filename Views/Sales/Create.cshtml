@@ -1,0 +1,416 @@
+﻿@model POSInvoiceSystem.ViewModels.SaleViewModel
+
+@{
+    ViewData["Title"] = "New Sale";
+}
+
+<div class="container-fluid">
+
+    <div class="mb-4">
+        <h2>New Sale</h2>
+        <p class="text-muted">Record a sale and automatically generate its invoice.</p>
+    </div>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="ModelOnly"
+             class="alert alert-danger"></div>
+
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Sale Information</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row">
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="CompanyId" class="form-label">
+                            Business
+                        </label>
+
+                        <select asp-for="CompanyId"
+                                asp-items="ViewBag.Companies"
+                                class="form-select"
+                                id="companySelect">
+                            <option value="">Select Business</option>
+                        </select>
+
+                        <span asp-validation-for="CompanyId"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="BranchId" class="form-label">
+                            Branch
+                        </label>
+
+                        <select asp-for="BranchId"
+                                asp-items="ViewBag.Branches"
+                                class="form-select"
+                                id="branchSelect">
+                            <option value="">Select Branch</option>
+                        </select>
+
+                        <span asp-validation-for="BranchId"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="CustomerId" class="form-label">
+                            Customer
+                        </label>
+
+                        <select asp-for="CustomerId"
+                                asp-items="ViewBag.Customers"
+                                class="form-select"
+                                id="customerSelect">
+                            <option value="">Walk-in Customer</option>
+                        </select>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Products</h5>
+
+                <button type="button"
+                        class="btn btn-sm btn-primary"
+                        id="addProduct">
+                    + Add Product
+                </button>
+            </div>
+
+            <div class="card-body table-responsive">
+
+                <table class="table table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:35%">Product</th>
+                            <th>Quantity</th>
+                            <th>Unit Price</th>
+                            <th>Discount</th>
+                            <th>Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="productRows">
+                    </tbody>
+                </table>
+
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Sale Summary</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row">
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Subtotal</label>
+                        <input type="text"
+                               id="subTotal"
+                               class="form-control"
+                               value="0.00"
+                               readonly />
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="Discount" class="form-label">
+                            Overall Discount
+                        </label>
+
+                        <input asp-for="Discount"
+                               type="number"
+                               min="0"
+                               step="0.01"
+                               class="form-control"
+                               id="overallDiscount" />
+
+                        <span asp-validation-for="Discount"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="TaxAmount" class="form-label">
+                            Tax Amount
+                        </label>
+
+                        <input asp-for="TaxAmount"
+                               type="number"
+                               min="0"
+                               step="0.01"
+                               class="form-control"
+                               id="taxAmount" />
+
+                        <span asp-validation-for="TaxAmount"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-12">
+                        <h4 class="text-end">
+                            Grand Total:
+                            <span id="grandTotal">GH₵ 0.00</span>
+                        </h4>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between mb-4">
+            <a asp-action="Index" class="btn btn-secondary">
+                Cancel
+            </a>
+
+            <button type="submit" class="btn btn-success">
+                Complete Sale
+            </button>
+        </div>
+
+    </form>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        let products = [];
+        let rowIndex = 0;
+
+        const companySelect = document.getElementById("companySelect");
+        const branchSelect = document.getElementById("branchSelect");
+        const customerSelect = document.getElementById("customerSelect");
+        const productRows = document.getElementById("productRows");
+
+        function escapeHtml(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;"
+                }[char];
+            });
+        }
+
+        async function loadDropdown(url, select, placeholder, idField, textField) {
+            select.innerHTML = `<option value="">${placeholder}</option>`;
+
+            if (!companySelect.value) return;
+
+            const response = await fetch(`${url}?companyId=${companySelect.value}`);
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            data.forEach(item => {
+                const option = document.createElement("option");
+                option.value = item[idField];
+                option.textContent = item[textField];
+                select.appendChild(option);
+            });
+        }
+
+        companySelect.addEventListener("change", async function () {
+            await loadDropdown(
+                "/Sales/GetBranches",
+                branchSelect,
+                "Select Branch",
+                "branchId",
+                "branchName"
+            );
+
+            await loadDropdown(
+                "/Sales/GetCustomers",
+                customerSelect,
+                "Walk-in Customer",
+                "customerId",
+                "customerName"
+            );
+
+            const response = await fetch(
+                `/Sales/GetProducts?companyId=${this.value}`
+            );
+
+            products = response.ok ? await response.json() : [];
+
+            productRows.innerHTML = "";
+            rowIndex = 0;
+            addProductRow();
+            calculateTotals();
+        });
+
+        function addProductRow() {
+            const options = products.map(p =>
+                `<option value="${p.productId}" data-price="${p.sellingPrice}">
+                    ${escapeHtml(p.productName)}
+                </option>`
+            ).join("");
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>
+                    <select name="Items[${rowIndex}].ProductId"
+                            class="form-select product-select"
+                            required>
+                        <option value="">Select Product</option>
+                        ${options}
+                    </select>
+                </td>
+
+                <td>
+                    <input type="number"
+                           name="Items[${rowIndex}].Quantity"
+                           class="form-control quantity-input"
+                           min="1"
+                           step="1"
+                           value="1"
+                           required />
+                </td>
+
+                <td>
+                    <input type="text"
+                           class="form-control unit-price"
+                           value="0.00"
+                           readonly />
+                </td>
+
+                <td>
+                    <input type="number"
+                           name="Items[${rowIndex}].Discount"
+                           class="form-control item-discount"
+                           min="0"
+                           step="0.01"
+                           value="0" />
+                </td>
+
+                <td>
+                    <input type="text"
+                           class="form-control line-total"
+                           value="0.00"
+                           readonly />
+                </td>
+
+                <td>
+                    <button type="button"
+                            class="btn btn-sm btn-danger remove-row">
+                        Remove
+                    </button>
+                </td>
+            `;
+
+            productRows.appendChild(row);
+            rowIndex++;
+
+            row.querySelector(".product-select").addEventListener("change", function () {
+                const price = Number(
+                    this.selectedOptions[0]?.dataset.price || 0
+                );
+
+                row.querySelector(".unit-price").value = price.toFixed(2);
+                calculateTotals();
+            });
+
+            row.querySelectorAll("input").forEach(input => {
+                input.addEventListener("input", calculateTotals);
+            });
+
+            row.querySelector(".remove-row").addEventListener("click", function () {
+                row.remove();
+                updateRowIndexes();
+                calculateTotals();
+            });
+        }
+
+        function updateRowIndexes() {
+            const rows = productRows.querySelectorAll("tr");
+
+            rows.forEach((row, index) => {
+                row.querySelectorAll("[name]").forEach(input => {
+                    input.name = input.name.replace(
+                        /Items\[\d+\]/,
+                        `Items[${index}]`
+                    );
+                });
+            });
+
+            rowIndex = rows.length;
+        }
+
+        function calculateTotals() {
+            let subTotal = 0;
+
+            productRows.querySelectorAll("tr").forEach(row => {
+                const price = Number(
+                    row.querySelector(".unit-price").value || 0
+                );
+
+                const quantity = Number(
+                    row.querySelector(".quantity-input").value || 0
+                );
+
+                const discount = Number(
+                    row.querySelector(".item-discount").value || 0
+                );
+
+                const lineTotal = Math.max(
+                    0,
+                    price * quantity - discount
+                );
+
+                row.querySelector(".line-total").value =
+                    lineTotal.toFixed(2);
+
+                subTotal += price * quantity;
+            });
+
+            const itemDiscounts = Array.from(
+                productRows.querySelectorAll(".item-discount")
+            ).reduce((sum, input) => sum + Number(input.value || 0), 0);
+
+            const overallDiscount = Number(
+                document.getElementById("overallDiscount").value || 0
+            );
+
+            const tax = Number(
+                document.getElementById("taxAmount").value || 0
+            );
+
+            const grandTotal = Math.max(
+                0,
+                subTotal - itemDiscounts - overallDiscount + tax
+            );
+
+            document.getElementById("subTotal").value =
+                subTotal.toFixed(2);
+
+            document.getElementById("grandTotal").textContent =
+                `GH₵ ${grandTotal.toFixed(2)}`;
+        }
+
+        document.getElementById("addProduct")
+            .addEventListener("click", addProductRow);
+
+        document.getElementById("overallDiscount")
+            .addEventListener("input", calculateTotals);
+
+        document.getElementById("taxAmount")
+            .addEventListener("input", calculateTotals);
+
+        addProductRow();
+        calculateTotals();
+    </script>
+}

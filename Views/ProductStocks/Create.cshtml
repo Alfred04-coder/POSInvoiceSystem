@@ -1,0 +1,140 @@
+﻿@model POSInvoiceSystem.ViewModels.ProductStockViewModel
+
+@{
+    ViewData["Title"] = "Add Product Stock";
+}
+
+<div class="container-fluid">
+    <h2 class="mb-4">Add Product Stock</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="CompanyId" class="form-label">
+                        Business
+                    </label>
+
+                    <select asp-for="CompanyId"
+                            asp-items="ViewBag.Companies"
+                            class="form-select"
+                            id="CompanyId">
+                        <option value="">Select Business</option>
+                    </select>
+
+                    <span asp-validation-for="CompanyId"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="BranchId" class="form-label">
+                        Branch
+                    </label>
+
+                    <select asp-for="BranchId"
+                            asp-items="ViewBag.Branches"
+                            class="form-select"
+                            id="BranchId">
+                        <option value="">Select Branch</option>
+                    </select>
+
+                    <span asp-validation-for="BranchId"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="ProductId" class="form-label">
+                        Product
+                    </label>
+
+                    <select asp-for="ProductId"
+                            asp-items="ViewBag.Products"
+                            class="form-select"
+                            id="ProductId">
+                        <option value="">Select Product</option>
+                    </select>
+
+                    <span asp-validation-for="ProductId"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="QuantityInStock" class="form-label"></label>
+
+                    <input asp-for="QuantityInStock" class="form-control" />
+
+                    <span asp-validation-for="QuantityInStock"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="ReorderLevel" class="form-label"></label>
+
+                    <input asp-for="ReorderLevel" class="form-control" />
+
+                    <span asp-validation-for="ReorderLevel"
+                          class="text-danger"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success">
+                    Save Stock
+                </button>
+
+                <a asp-action="Index" class="btn btn-secondary">
+                    Cancel
+                </a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const companySelect = document.getElementById("CompanyId");
+        const branchSelect = document.getElementById("BranchId");
+        const productSelect = document.getElementById("ProductId");
+
+        async function loadOptions(url, select, placeholder) {
+            select.innerHTML = `<option value="">${placeholder}</option>`;
+
+            if (!url)
+                return;
+
+            const response = await fetch(url);
+
+            if (!response.ok)
+                return;
+
+            const items = await response.json();
+
+            items.forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.textContent = item.text;
+                select.appendChild(option);
+            });
+        }
+
+        companySelect.addEventListener("change", async function () {
+            const companyId = this.value;
+
+            await loadOptions(
+                companyId ? `/ProductStocks/GetBranches?companyId=${companyId}` : null,
+                branchSelect,
+                "Select Branch"
+            );
+
+            await loadOptions(
+                companyId ? `/ProductStocks/GetProducts?companyId=${companyId}` : null,
+                productSelect,
+                "Select Product"
+            );
+        });
+    </script>
+}

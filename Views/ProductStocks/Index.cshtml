@@ -1,0 +1,100 @@
+﻿@model IEnumerable<POSInvoiceSystem.Models.ProductStock>
+
+@{
+    ViewData["Title"] = "Product Stock";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Product Stock</h2>
+            <p class="text-muted">Manage inventory across your branches.</p>
+        </div>
+
+        <a asp-action="Create" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> Add Stock
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Success"]
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Business</th>
+                        <th>Branch</th>
+                        <th>Quantity</th>
+                        <th>Reorder Level</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var stock in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="@(string.IsNullOrEmpty(stock.Product.ImagePath)
+                                                                                 ? "/images/no-product.png"
+                                                                                 : stock.Product.ImagePath)"
+                                     alt="@stock.Product.ProductName"
+                                     style="width:45px;height:45px;object-fit:contain;"
+                                     onerror="this.src='/images/no-product.png'" />
+
+                                    <span>@stock.Product.ProductName</span>
+                                </div>
+                            </td>
+
+                            <td>@stock.Company.CompanyName</td>
+                            <td>@stock.Branch.BranchName</td>
+                            <td>@stock.QuantityInStock</td>
+                            <td>@stock.ReorderLevel</td>
+
+                            <td>
+                            @if (stock.QuantityInStock == 0)
+                                {
+                                    <span class="badge bg-danger">Out of Stock</span>
+                                }
+                                else if (stock.QuantityInStock <= stock.ReorderLevel)
+                                {
+                                    <span class="badge bg-warning text-dark">Low Stock</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Available</span>
+                                }
+                            </td>
+
+                            <td>
+                                <a asp-action="Edit"
+                                   asp-route-id="@stock.ProductStockId"
+                                   class="btn btn-sm btn-primary">
+                                    Edit
+                                </a>
+                            </td>
+                        </tr>
+                    }
+
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">
+                                No product stock records found.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -4,16 +4,20 @@ using POSInvoiceSystem.Data;
 using POSInvoiceSystem.Interfaces;
 using POSInvoiceSystem.Models;
 using POSInvoiceSystem.ViewModels;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 
 namespace POSInvoiceSystem.Services
 {
     public class ProductStockService : IProductStockService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ProductStockService(ApplicationDbContext context)
+        public ProductStockService(ApplicationDbContext context, IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<List<ProductStock>> GetAllAsync()
@@ -77,55 +81,83 @@ namespace POSInvoiceSystem.Services
 
         public async Task<bool> CreateAsync(ProductStockViewModel model)
         {
-            var companyExists = await _context.Companies
+            var company = await _context.Companies
                 .AnyAsync(c => c.CompanyId == model.CompanyId && c.IsActive);
 
-            if (!companyExists)
-                return false;
-
-            var branchExists = await _context.Branches
+            var branch = await _context.Branches
                 .AnyAsync(b =>
                     b.BranchId == model.BranchId &&
                     b.CompanyId == model.CompanyId &&
                     b.IsActive);
 
-            if (!branchExists)
-                return false;
-
-            var productExists = await _context.Products
+            var product = await _context.Products
                 .AnyAsync(p =>
                     p.ProductId == model.ProductId &&
                     p.CompanyId == model.CompanyId &&
                     p.IsActive);
 
-            if (!productExists)
+            if (!company || !branch || !product)
                 return false;
 
             if (model.QuantityInStock < 0 || model.ReorderLevel < 0)
                 return false;
 
-            var stockExists = await _context.ProductStocks
-                .AnyAsync(s =>
-                    s.CompanyId == model.CompanyId &&
-                    s.BranchId == model.BranchId &&
-                    s.ProductId == model.ProductId);
+            var exists = await _context.ProductStocks.AnyAsync(s =>
+                s.CompanyId == model.CompanyId &&
+                s.BranchId == model.BranchId &&
+                s.ProductId == model.ProductId);
 
-            if (stockExists)
+            if (exists)
                 return false;
 
-            var stock = new ProductStock
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
             {
-                CompanyId = model.CompanyId,
-                BranchId = model.BranchId,
-                ProductId = model.ProductId,
-                QuantityInStock = model.QuantityInStock,
-                ReorderLevel = model.ReorderLevel,
-                LastUpdated = DateTime.UtcNow
-            };
+                var stock = new ProductStock
+                {
+                    CompanyId = model.CompanyId,
+                    BranchId = model.BranchId,
+                    ProductId = model.ProductId,
+                    QuantityInStock = model.QuantityInStock,
+                    ReorderLevel = model.ReorderLevel,
+                    LastUpdated = DateTime.UtcNow
+                };
 
-            _context.ProductStocks.Add(stock);
+                _context.ProductStocks.Add(stock);
 
-            return await _context.SaveChangesAsync() > 0;
+                // Record opening stock when the quantity is greater than zero.
+                if (model.QuantityInStock > 0)
+                {
+                    var userId = _httpContextAccessor.HttpContext?
+                        .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                    var stockTransaction = new StockTransaction
+                    {
+                        CompanyId = model.CompanyId,
+                        BranchId = model.BranchId,
+                        ProductId = model.ProductId,
+                        TransactionType = "IN",
+                        Quantity = model.QuantityInStock,
+                        Notes = "Opening stock",
+                        TransactionDate = DateTime.UtcNow,
+                        UserId = userId
+                    };
+
+                    _context.StockTransactions.Add(stockTransaction);
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<bool> UpdateAsync(ProductStockViewModel model)
