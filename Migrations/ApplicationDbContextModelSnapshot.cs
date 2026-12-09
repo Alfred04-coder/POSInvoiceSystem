@@ -490,6 +490,9 @@ namespace POSInvoiceSystem.Migrations
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Discount")
                         .HasColumnType("decimal(18,2)");
 
@@ -529,6 +532,8 @@ namespace POSInvoiceSystem.Migrations
                     b.HasKey("InvoiceId");
 
                     b.HasIndex("CompanyId", "BranchId");
+
+                    b.HasIndex("CompanyId", "CustomerId");
 
                     b.HasIndex("CompanyId", "SaleId")
                         .IsUnique()
@@ -1181,6 +1186,12 @@ namespace POSInvoiceSystem.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("POSInvoiceSystem.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "CustomerId")
+                        .HasPrincipalKey("CompanyId", "CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("POSInvoiceSystem.Models.Sale", "Sale")
                         .WithOne()
                         .HasForeignKey("POSInvoiceSystem.Models.Invoice", "CompanyId", "SaleId")
@@ -1190,6 +1201,8 @@ namespace POSInvoiceSystem.Migrations
                     b.Navigation("Branch");
 
                     b.Navigation("Company");
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Sale");
                 });

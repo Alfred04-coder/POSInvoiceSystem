@@ -326,6 +326,23 @@ namespace POSInvoiceSystem.Data
                 })
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Invoice - Customer
+            // CustomerId is optional for walk-in invoices.
+            builder.Entity<Invoice>()
+                .HasOne(i => i.Customer)
+                .WithMany()
+                .HasForeignKey(i => new
+                {
+                    i.CompanyId,
+                    i.CustomerId
+                })
+                .HasPrincipalKey(c => new
+                {
+                    c.CompanyId,
+                    c.CustomerId
+                })
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Payment - Company
             builder.Entity<Payment>()
                 .HasOne(p => p.Company)

@@ -39,13 +39,100 @@ namespace POSInvoiceSystem.Controllers
             return View(invoice);
         }
 
+        // GET: Invoices/Create
+        [HttpGet]
+        public async Task<IActionResult> Create()
+        {
+            var model = await _invoiceService.GetCreateViewModelAsync();
+
+            return View(model);
+        }
+
+        // POST: Invoices/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(InvoiceViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                await LoadInvoiceDropdownsAsync(model);
+
+                return View(model);
+            }
+
+            try
+            {
+                var result = await _invoiceService.CreateDraftAsync(model);
+
+                if (!result)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "The invoice could not be created. Check the selected customer, products, quantities and discounts.");
+
+                    await LoadInvoiceDropdownsAsync(model);
+
+                    return View(model);
+                }
+
+                TempData["Success"] =
+                    "Invoice draft created successfully. Stock has not been deducted.";
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+
+                return RedirectToAction(nameof(Create));
+            }
+        }
+
+        // POST: Invoices/Issue/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Issue(int id)
+        {
+            try
+            {
+                var result = await _invoiceService.IssueInvoiceAsync(id);
+
+                if (!result)
+                {
+                    TempData["Error"] =
+                        "Invoice could not be issued. Check its status and available branch stock.";
+
+                    return RedirectToAction(
+                        nameof(Details),
+                        new { id });
+                }
+
+                TempData["Success"] =
+                    "Invoice issued successfully. Stock has been deducted.";
+
+                return RedirectToAction(
+                    nameof(Details),
+                    new { id });
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+
+                return RedirectToAction(
+                    nameof(Details),
+                    new { id });
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RecordPayment(PaymentViewModel model)
         {
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = "Please enter valid payment details.";
+                TempData["Error"] =
+                    "Please enter valid payment details.";
+
                 return RedirectToAction(
                     nameof(Details),
                     new { id = model.InvoiceId });
@@ -64,7 +151,8 @@ namespace POSInvoiceSystem.Controllers
                     new { id = model.InvoiceId });
             }
 
-            TempData["Success"] = "Payment recorded successfully.";
+            TempData["Success"] =
+                "Payment recorded successfully.";
 
             return RedirectToAction(
                 nameof(Details),
@@ -79,6 +167,17 @@ namespace POSInvoiceSystem.Controllers
                 return NotFound();
 
             return View(payment);
+        }
+
+        private async Task LoadInvoiceDropdownsAsync(
+            InvoiceViewModel model)
+        {
+            var dropdowns =
+                await _invoiceService.GetCreateViewModelAsync();
+
+            model.Branches = dropdowns.Branches;
+            model.Customers = dropdowns.Customers;
+            model.Products = dropdowns.Products;
         }
     }
 }

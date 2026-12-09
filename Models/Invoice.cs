@@ -17,6 +17,9 @@ namespace POSInvoiceSystem.Models
         // Null for independent invoices.
         // Populated for invoices generated from POS sales.
         public int? SaleId { get; set; }
+        // Optional customer for independent invoices.
+        // Null means Walk-in Customer.
+        public int? CustomerId { get; set; }
 
         [Required]
         [StringLength(50)]
@@ -60,6 +63,7 @@ namespace POSInvoiceSystem.Models
         public Branch Branch { get; set; } = null!;
 
         public Sale? Sale { get; set; }
+        public Customer? Customer { get; set; }
 
         public ICollection<InvoiceItem> Items { get; set; }
             = new List<InvoiceItem>();
