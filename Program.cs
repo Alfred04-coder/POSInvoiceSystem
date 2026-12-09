@@ -34,6 +34,7 @@ builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IProductStockService, ProductStockService>();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
