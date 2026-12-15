@@ -42,6 +42,11 @@ builder.Services.AddScoped<IPurchasePaymentService, PurchasePaymentService>();
 builder.Services.AddScoped<ISaleService, SaleService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<ICompanyService, CompanyService>();
+builder.Services.AddScoped<ICompanyDashboardService, CompanyDashboardService>();
+builder.Services.AddScoped<IBranchDashboardService, BranchDashboardService>();
+builder.Services.AddScoped<IEmployeeDashboardService, EmployeeDashboardService>();
+
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
@@ -61,10 +66,6 @@ using (var scope = app.Services.CreateScope())
     await IdentitySeeder.SeedAdminAsync(
         userManager,
         adminPassword ?? string.Empty);
-
-    await IdentitySeeder.ResetAdminPasswordAsync(
-    userManager,
-    adminPassword ?? string.Empty);
 }
 
 // Configure the HTTP request pipeline.

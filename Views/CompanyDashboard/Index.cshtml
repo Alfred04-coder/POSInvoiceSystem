@@ -1,0 +1,216 @@
+﻿@model POSInvoiceSystem.ViewModels.CompanyDashboardViewModel
+
+@{
+    ViewData["Title"] = Model.IsBranchView
+        ? Model.SelectedBranchName + " Dashboard"
+        : "Company Dashboard";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h2 class="mb-1">
+                @if (Model.IsBranchView)
+                {
+                    @Model.SelectedBranchName
+                }
+                else
+                {
+                    @Model.CompanyName
+                }
+            </h2>
+
+            <p class="text-muted mb-0">
+                @if (Model.IsBranchView)
+                {
+                    <span>Branch monitoring overview</span>
+                }
+                else
+                {
+                    <span>Company-wide business overview</span>
+                }
+            </p>
+        </div>
+
+        @if (Model.IsBranchView)
+        {
+            <a asp-action="Index"
+               class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i>
+                Return to Company Dashboard
+            </a>
+        }
+
+    </div>
+
+    @if (Model.IsBranchView)
+    {
+        <div class="alert alert-info">
+            <strong>Read-only monitoring mode.</strong>
+            You are viewing branch information as the Company Administrator.
+            Your account identity and permissions have not changed.
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Total Sales</p>
+                    <h3 class="mb-0">
+                        @Model.TotalSales.ToString("N2")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Today's Sales</p>
+                    <h3 class="mb-0">
+                        @Model.TodaySales.ToString("N2")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Issued Invoices</p>
+                    <h3 class="mb-0">
+                        @Model.TotalInvoices
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Outstanding Balances</p>
+                    <h3 class="mb-0">
+                        @Model.OutstandingInvoiceBalance.ToString("N2")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Total Purchases</p>
+                    <h3 class="mb-0">
+                        @Model.TotalPurchaseAmount.ToString("N2")
+                    </h3>
+                    <small class="text-muted">
+                        @Model.TotalPurchases purchase records
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Pending Purchases</p>
+                    <h3 class="mb-0">
+                        @Model.PendingPurchases
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Total Expenses</p>
+                    <h3 class="mb-0">
+                        @Model.TotalExpenses.ToString("N2")
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-2">Active Branches</p>
+                    <h3 class="mb-0">
+                        @Model.TotalBranches
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @if (!Model.IsBranchView)
+    {
+        <div class="card shadow-sm border-0">
+
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Company Branches</h5>
+            </div>
+
+            <div class="card-body">
+
+                @if (!Model.Branches.Any())
+                {
+                    <div class="text-center py-4">
+                        <h6>No active branches found.</h6>
+                        <p class="text-muted mb-0">
+                            Create a branch to start monitoring its operations.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Branch Name</th>
+                                    <th>Address</th>
+                                    <th>Phone</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var branch in Model.Branches)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@branch.BranchName</strong>
+                                        </td>
+
+                                        <td>@branch.Address</td>
+
+                                        <td>@branch.PhoneNumber</td>
+
+                                        <td>
+                                            <a asp-action="Index"
+                                               asp-route-branchId="@branch.BranchId"
+                                               class="btn btn-sm btn-outline-primary">
+                                                Monitor Branch
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+
+                        </table>
+                    </div>
+                }
+
+            </div>
+        </div>
+    }
+
+</div>

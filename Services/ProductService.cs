@@ -249,6 +249,124 @@ namespace POSInvoiceSystem.Services
             return await _context.SaveChangesAsync() > 0;
         }
 
+
+        public async Task<BranchProductAssignmentViewModel?>
+            GetBranchAssignmentAsync(int productId)
+        {
+            var product = await _context.Products
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.ProductId == productId);
+
+            if (product == null)
+                return null;
+
+            var branches = await _context.Branches
+                .AsNoTracking()
+                .Where(b =>
+                    b.CompanyId == product.CompanyId &&
+                    b.IsActive)
+                .OrderBy(b => b.BranchName)
+                .ToListAsync();
+
+            var selectedBranchIds = await _context.BranchProducts
+                .AsNoTracking()
+                .Where(bp =>
+                    bp.CompanyId == product.CompanyId &&
+                    bp.ProductId == productId &&
+                    bp.IsActive)
+                .Select(bp => bp.BranchId)
+                .ToListAsync();
+
+            return new BranchProductAssignmentViewModel
+            {
+                ProductId = product.ProductId,
+                CompanyId = product.CompanyId,
+                ProductName = product.ProductName,
+                Branches = branches,
+                SelectedBranchIds = selectedBranchIds
+            };
+        }
+
+        public async Task<bool> UpdateBranchAssignmentsAsync(
+            int productId,
+            List<int> branchIds)
+        {
+            branchIds = branchIds
+                .Distinct()
+                .ToList();
+
+            var product = await _context.Products
+                .FirstOrDefaultAsync(p => p.ProductId == productId);
+
+            if (product == null || !product.IsActive)
+                return false;
+
+            // All selected branches must be active and belong
+            // to the same company as the product.
+            var validBranchIds = await _context.Branches
+                .Where(b =>
+                    b.CompanyId == product.CompanyId &&
+                    b.IsActive &&
+                    branchIds.Contains(b.BranchId))
+                .Select(b => b.BranchId)
+                .ToListAsync();
+
+            if (validBranchIds.Count != branchIds.Count)
+                return false;
+
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                var existingAssignments = await _context.BranchProducts
+                    .Where(bp =>
+                        bp.CompanyId == product.CompanyId &&
+                        bp.ProductId == productId)
+                    .ToListAsync();
+
+                // Deactivate assignments that are no longer selected.
+                foreach (var assignment in existingAssignments)
+                {
+                    assignment.IsActive =
+                        validBranchIds.Contains(assignment.BranchId);
+                }
+
+                // Add new assignments or reactivate old ones.
+                foreach (var branchId in validBranchIds)
+                {
+                    var existing = existingAssignments
+                        .FirstOrDefault(bp => bp.BranchId == branchId);
+
+                    if (existing == null)
+                    {
+                        _context.BranchProducts.Add(new BranchProduct
+                        {
+                            CompanyId = product.CompanyId,
+                            BranchId = branchId,
+                            ProductId = productId,
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    }
+                    else
+                    {
+                        existing.IsActive = true;
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
         private bool IsValidImage(
             Microsoft.AspNetCore.Http.IFormFile file)
         {

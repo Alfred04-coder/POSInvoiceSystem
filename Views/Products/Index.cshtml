@@ -77,6 +77,16 @@
                                         }
                                     </td>
                                     <td>
+                                        <a asp-controller="Products"
+                                           asp-action="ManageBranches"
+                                           asp-route-id="@product.ProductId"
+                                           class="btn btn-sm btn-primary">
+                                           Manage Branches
+ 
+                                        </a>
+                                    </td>
+                                    <td>
+
                                         <a asp-action="Edit"
                                            asp-route-id="@product.ProductId"
                                            class="btn btn-sm btn-primary">

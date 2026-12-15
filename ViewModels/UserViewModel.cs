@@ -20,6 +20,7 @@ namespace POSInvoiceSystem.ViewModels
             ErrorMessage = "Password must be at least 8 characters.")]
         [DataType(DataType.Password)]
         public string? Password { get; set; }
+
         [Required(ErrorMessage = "Please select a business.")]
         public int CompanyId { get; set; }
 
@@ -27,7 +28,7 @@ namespace POSInvoiceSystem.ViewModels
         public int BranchId { get; set; }
 
         [Required(ErrorMessage = "Please select a role.")]
-        public string Role { get; set; } = "Staff";
+        public string Role { get; set; } = "Employee";
 
         public bool IsActive { get; set; } = true;
     }

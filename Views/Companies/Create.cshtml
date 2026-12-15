@@ -1,0 +1,169 @@
+﻿@model POSInvoiceSystem.ViewModels.CompanyViewModel
+
+@{
+    ViewData["Title"] = "Register Business";
+}
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2>Register New Business</h2>
+        <p class="text-muted">
+            Enter the business information and create its first administrator account.
+        </p>
+    </div>
+
+    <form asp-action="Create" method="post">
+
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="ModelOnly"
+             class="alert alert-danger"></div>
+
+        <div class="card shadow-sm border-0 mb-4">
+
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Business Information</h5>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row">
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CompanyName"
+                               class="form-label"></label>
+                        <input asp-for="CompanyName"
+                               class="form-control"
+                               placeholder="Enter business name" />
+                        <span asp-validation-for="CompanyName"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="BusinessType"
+                               class="form-label"></label>
+                        <input asp-for="BusinessType"
+                               class="form-control"
+                               placeholder="e.g. General, Retail, Pharmacy" />
+                        <span asp-validation-for="BusinessType"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="RegistrationNumber"
+                               class="form-label"></label>
+                        <input asp-for="RegistrationNumber"
+                               class="form-control" />
+                        <span asp-validation-for="RegistrationNumber"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="PhoneNumber"
+                               class="form-label"></label>
+                        <input asp-for="PhoneNumber"
+                               class="form-control" />
+                        <span asp-validation-for="PhoneNumber"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Email"
+                               class="form-label"></label>
+                        <input asp-for="Email"
+                               class="form-control" />
+                        <span asp-validation-for="Email"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Address"
+                               class="form-label"></label>
+                        <input asp-for="Address"
+                               class="form-control" />
+                        <span asp-validation-for="Address"
+                              class="text-danger"></span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-4">
+
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Company Administrator Account</h5>
+            </div>
+
+            <div class="card-body">
+
+                <p class="text-muted">
+                    This person will manage the company and monitor its branches.
+                </p>
+
+                <div class="row">
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CompanyAdminFullName"
+                               class="form-label"></label>
+                        <input asp-for="CompanyAdminFullName"
+                               class="form-control"
+                               placeholder="Enter administrator's full name" />
+                        <span asp-validation-for="CompanyAdminFullName"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CompanyAdminEmail"
+                               class="form-label"></label>
+                        <input asp-for="CompanyAdminEmail"
+                               class="form-control"
+                               type="email"
+                               autocomplete="username" />
+                        <span asp-validation-for="CompanyAdminEmail"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CompanyAdminPassword"
+                               class="form-label"></label>
+                        <input asp-for="CompanyAdminPassword"
+                               class="form-control"
+                               autocomplete="new-password" />
+                        <span asp-validation-for="CompanyAdminPassword"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="ConfirmCompanyAdminPassword"
+                               class="form-label"></label>
+                        <input asp-for="ConfirmCompanyAdminPassword"
+                               class="form-control"
+                               autocomplete="new-password" />
+                        <span asp-validation-for="ConfirmCompanyAdminPassword"
+                              class="text-danger"></span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-circle me-1"></i>
+                Register Business
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Cancel
+            </a>
+        </div>
+
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

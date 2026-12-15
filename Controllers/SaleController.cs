@@ -1,30 +1,63 @@
 ﻿
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using POSInvoiceSystem.Interfaces;
+using POSInvoiceSystem.Models;
 using POSInvoiceSystem.ViewModels;
 
 namespace POSInvoiceSystem.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "BranchManager,Employee")]
     public class SalesController : Controller
     {
         private readonly ISaleService _saleService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public SalesController(ISaleService saleService)
+        public SalesController(
+            ISaleService saleService,
+            UserManager<ApplicationUser> userManager)
         {
             _saleService = saleService;
+            _userManager = userManager;
+        }
+
+        private async Task<ApplicationUser?> GetCurrentUserAsync()
+        {
+            var user = await _userManager.GetUserAsync(User);
+
+            if (user == null ||
+                !user.IsActive ||
+                !user.CompanyId.HasValue ||
+                !user.BranchId.HasValue)
+            {
+                return null;
+            }
+
+            return user;
         }
 
         public async Task<IActionResult> Index()
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
             var sales = await _saleService.GetAllAsync();
+
             return View(sales);
         }
 
         public async Task<IActionResult> Details(int id)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
+            // SaleService checks company and branch ownership.
             var sale = await _saleService.GetByIdAsync(id);
 
             if (sale == null)
@@ -36,11 +69,22 @@ namespace POSInvoiceSystem.Controllers
         [HttpGet]
         public async Task<IActionResult> Create()
         {
-            await LoadDropdownsAsync();
+            var user = await GetCurrentUserAsync();
 
-            var model = new SaleViewModel();
+            if (user == null)
+                return Forbid();
+
+            var model = new SaleViewModel
+            {
+                CompanyId = user.CompanyId.Value,
+                BranchId = user.BranchId.Value
+            };
 
             model.Items.Add(new SaleItemViewModel());
+
+            await LoadDropdownsAsync(
+                user.CompanyId.Value,
+                user.BranchId.Value);
 
             return View(model);
         }
@@ -49,9 +93,21 @@ namespace POSInvoiceSystem.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(SaleViewModel model)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
+            // Never trust company or branch IDs submitted by the browser.
+            model.CompanyId = user.CompanyId.Value;
+            model.BranchId = user.BranchId.Value;
+
             if (!ModelState.IsValid)
             {
-                await LoadDropdownsAsync(model.CompanyId);
+                await LoadDropdownsAsync(
+                    user.CompanyId.Value,
+                    user.BranchId.Value);
+
                 return View(model);
             }
 
@@ -61,9 +117,12 @@ namespace POSInvoiceSystem.Controllers
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "Sale could not be completed. Please check the selected products and available stock.");
+                    "Sale could not be completed. Check the assigned products and available stock.");
 
-                await LoadDropdownsAsync(model.CompanyId);
+                await LoadDropdownsAsync(
+                    user.CompanyId.Value,
+                    user.BranchId.Value);
+
                 return View(model);
             }
 
@@ -76,6 +135,14 @@ namespace POSInvoiceSystem.Controllers
         [HttpGet]
         public async Task<IActionResult> GetBranches(int companyId)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
+            if (companyId != user.CompanyId.Value)
+                return Forbid();
+
             var branches =
                 await _saleService.GetBranchesByCompanyAsync(companyId);
 
@@ -89,6 +156,14 @@ namespace POSInvoiceSystem.Controllers
         [HttpGet]
         public async Task<IActionResult> GetCustomers(int companyId)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
+            if (companyId != user.CompanyId.Value)
+                return Forbid();
+
             var customers =
                 await _saleService.GetCustomersByCompanyAsync(companyId);
 
@@ -100,10 +175,25 @@ namespace POSInvoiceSystem.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetProducts(int companyId)
+        public async Task<IActionResult> GetProducts(
+            int companyId,
+            int branchId)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user == null)
+                return Forbid();
+
+            if (companyId != user.CompanyId.Value ||
+                branchId != user.BranchId.Value)
+            {
+                return Forbid();
+            }
+
             var products =
-                await _saleService.GetProductsByCompanyAsync(companyId);
+                await _saleService.GetProductsByBranchAsync(
+                    companyId,
+                    branchId);
 
             return Json(products.Select(p => new
             {
@@ -113,18 +203,18 @@ namespace POSInvoiceSystem.Controllers
             }));
         }
 
-        private async Task LoadDropdownsAsync(int? companyId = null)
+        private async Task LoadDropdownsAsync(
+            int companyId,
+            int branchId)
         {
             var companies =
                 await _saleService.GetActiveCompaniesAsync();
 
-            var branches = companyId.HasValue
-                ? await _saleService.GetBranchesByCompanyAsync(companyId.Value)
-                : new List<POSInvoiceSystem.Models.Branch>();
+            var branches =
+                await _saleService.GetBranchesByCompanyAsync(companyId);
 
-            var customers = companyId.HasValue
-                ? await _saleService.GetCustomersByCompanyAsync(companyId.Value)
-                : new List<POSInvoiceSystem.Models.Customer>();
+            var customers =
+                await _saleService.GetCustomersByCompanyAsync(companyId);
 
             ViewBag.Companies = new SelectList(
                 companies,
@@ -135,7 +225,8 @@ namespace POSInvoiceSystem.Controllers
             ViewBag.Branches = new SelectList(
                 branches,
                 "BranchId",
-                "BranchName");
+                "BranchName",
+                branchId);
 
             ViewBag.Customers = new SelectList(
                 customers,

@@ -1,0 +1,494 @@
+﻿@model POSInvoiceSystem.ViewModels.BranchDashboardViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Branch Dashboard";
+
+    var inv = CultureInfo.InvariantCulture;
+
+    // Initials for the branch badge
+    var initials = string.Concat(
+        (Model.BranchName ?? "?")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(p => char.ToUpperInvariant(p[0])));
+
+    // Share of stocked products that are running low (guarded against divide-by-zero)
+    double totalStock = Convert.ToDouble(Model.TotalStockProducts);
+    double lowStock = Convert.ToDouble(Model.LowStockProducts);
+    double lowPercent = totalStock > 0 ? Math.Min(100, Math.Round(lowStock / totalStock * 100)) : 0;
+}
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap');
+
+    .ed {
+        --ed-ink: #12261f;
+        --ed-green: #0f5d46;
+        --ed-green-soft: #e4f1ec;
+        --ed-gold: #f2b134;
+        --ed-paper: #f6f7f4;
+        --ed-line: #e3e7e2;
+        --ed-muted: #66756e;
+        --ed-danger: #c8452f;
+        font-family: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: var(--ed-ink);
+    }
+
+    /* ---------- Hero ---------- */
+    .ed-hero {
+        background: var(--ed-green);
+        color: #fff;
+        border-radius: 20px;
+        padding: 1.75rem 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+        align-items: center;
+        justify-content: space-between;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .ed-hero::after {
+            content: "";
+            position: absolute;
+            right: -60px;
+            top: -60px;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            border: 38px solid rgba(242, 177, 52, .22);
+            pointer-events: none;
+        }
+
+    .ed-person {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        z-index: 1;
+    }
+
+    .ed-avatar {
+        width: 60px;
+        height: 60px;
+        border-radius: 16px;
+        background: var(--ed-gold);
+        color: var(--ed-ink);
+        font-weight: 800;
+        font-size: 1.3rem;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+    }
+
+    .ed-hero h2 {
+        font-weight: 800;
+        font-size: clamp(1.4rem, 2.6vw, 2rem);
+        margin: 0;
+        letter-spacing: -.02em;
+    }
+
+    .ed-hero .ed-where {
+        margin: .15rem 0 .4rem;
+        color: rgba(255, 255, 255, .75);
+        font-size: .95rem;
+    }
+
+    .ed-role {
+        display: inline-block;
+        background: rgba(255, 255, 255, .15);
+        color: #fff;
+        border-radius: 999px;
+        padding: .2rem .75rem;
+        font-size: .82rem;
+        font-weight: 600;
+    }
+
+    .ed-today {
+        z-index: 1;
+        text-align: right;
+    }
+
+        .ed-today .ed-today-label {
+            color: rgba(255, 255, 255, .75);
+            font-size: .9rem;
+        }
+
+        .ed-today .ed-today-value {
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 800;
+            letter-spacing: -.03em;
+            line-height: 1.1;
+        }
+
+            .ed-today .ed-today-value small {
+                font-size: .5em;
+                font-weight: 600;
+                color: var(--ed-gold);
+                margin-right: .2rem;
+            }
+
+        .ed-today .ed-today-note {
+            color: rgba(255, 255, 255, .75);
+            font-size: .9rem;
+        }
+
+    /* ---------- Section titles ---------- */
+    .ed-title {
+        font-weight: 800;
+        font-size: 1.15rem;
+        letter-spacing: -.01em;
+        margin: 2rem 0 .85rem;
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+    }
+
+        .ed-title::before {
+            content: "";
+            width: 6px;
+            height: 1.1em;
+            border-radius: 3px;
+            background: var(--ed-gold);
+        }
+
+    /* ---------- Stat cards ---------- */
+    .ed-stat {
+        background: #fff;
+        border: 1px solid var(--ed-line);
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        height: 100%;
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        transition: transform .2s ease, border-color .2s ease;
+    }
+
+        .ed-stat:hover {
+            transform: translateY(-3px);
+            border-color: var(--ed-green);
+        }
+
+    .ed-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background: var(--ed-green-soft);
+        color: var(--ed-green);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+    }
+
+        .ed-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .ed-icon.is-danger {
+            background: #fbe9e5;
+            color: var(--ed-danger);
+        }
+
+        .ed-icon.is-gold {
+            background: #fdf2d8;
+            color: #9a6a00;
+        }
+
+    .ed-stat .ed-label {
+        color: var(--ed-muted);
+        font-size: .88rem;
+        margin: 0;
+    }
+
+    .ed-stat .ed-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -.02em;
+        line-height: 1.2;
+        margin: 0;
+    }
+
+        .ed-stat .ed-value.is-danger {
+            color: var(--ed-danger);
+        }
+
+    .ed-meter {
+        height: 6px;
+        background: var(--ed-line);
+        border-radius: 3px;
+        margin-top: .5rem;
+        overflow: hidden;
+    }
+
+        .ed-meter > span {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: var(--ed-danger);
+            border-radius: 3px;
+            transition: width 1.1s cubic-bezier(.2, .8, .2, 1) .5s;
+        }
+
+        .ed-meter.is-in > span {
+            width: var(--w);
+        }
+
+    /* ---------- Entrance: one staggered sequence on page load ---------- */
+    .ed-enter {
+        opacity: 0;
+        transform: translateY(14px);
+        animation: ed-rise .6s cubic-bezier(.2, .8, .2, 1) forwards;
+        animation-delay: calc(var(--i, 0) * 70ms);
+    }
+
+    @@keyframes ed-rise {
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    /* ---------- Small screens ---------- */
+    @@media (max-width: 575.98px) {
+        .ed-hero {
+            padding: 1.25rem;
+        }
+
+        .ed-today {
+            text-align: left;
+        }
+
+        .ed-hero::after {
+            display: none;
+        }
+    }
+
+    /* ---------- Respect reduced motion ---------- */
+    @@media (prefers-reduced-motion: reduce) {
+        .ed-enter {
+            animation: none;
+            opacity: 1;
+            transform: none;
+        }
+
+        .ed-stat,
+        .ed-meter > span {
+            transition: none;
+        }
+    }
+</style>
+
+<div class="container-fluid py-4 ed">
+
+    <!-- Hero -->
+    <section class="ed-hero ed-enter" style="--i:0">
+        <div class="ed-person">
+            <div class="ed-avatar" aria-hidden="true">@initials</div>
+            <div>
+                <h2>@Model.BranchName dashboard</h2>
+                <p class="ed-where">@Model.CompanyName</p>
+                <span class="ed-role">Branch manager</span>
+            </div>
+        </div>
+
+        <div class="ed-today">
+            <div class="ed-today-label">Sales today</div>
+            <div class="ed-today-value">
+                <small>GH₵</small><span data-count="@Model.TodaySales.ToString("0.00", inv)" data-decimals="2">@Model.TodaySales.ToString("N2")</span>
+            </div>
+            <div class="ed-today-note">Showing your assigned branch only</div>
+        </div>
+    </section>
+
+    <!-- Sales overview -->
+    <h5 class="ed-title ed-enter" style="--i:1">Sales overview</h5>
+
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:2">
+            <div class="ed-stat">
+                <div class="ed-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Total sales</p>
+                    <p class="ed-value">GH₵ <span data-count="@Model.TotalSales.ToString("0.00", inv)" data-decimals="2">@Model.TotalSales.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:3">
+            <div class="ed-stat">
+                <div class="ed-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Today's sales</p>
+                    <p class="ed-value">GH₵ <span data-count="@Model.TodaySales.ToString("0.00", inv)" data-decimals="2">@Model.TodaySales.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:4">
+            <div class="ed-stat">
+                <div class="ed-icon is-gold">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 13h8" /><path d="M8 17h5" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Issued invoices</p>
+                    <p class="ed-value"><span data-count="@Model.TotalInvoices" data-decimals="0">@Model.TotalInvoices</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:5">
+            <div class="ed-stat">
+                <div class="ed-icon is-danger">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Outstanding invoices</p>
+                    <p class="ed-value is-danger">GH₵ <span data-count="@Model.OutstandingInvoiceBalance.ToString("0.00", inv)" data-decimals="2">@Model.OutstandingInvoiceBalance.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchases & expenses -->
+    <h5 class="ed-title ed-enter" style="--i:6">Purchases and expenses</h5>
+
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:7">
+            <div class="ed-stat">
+                <div class="ed-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Total purchases</p>
+                    <p class="ed-value"><span data-count="@Model.TotalPurchases" data-decimals="0">@Model.TotalPurchases</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:8">
+            <div class="ed-stat">
+                <div class="ed-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Purchase amount</p>
+                    <p class="ed-value">GH₵ <span data-count="@Model.TotalPurchaseAmount.ToString("0.00", inv)" data-decimals="2">@Model.TotalPurchaseAmount.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:9">
+            <div class="ed-stat">
+                <div class="ed-icon is-gold">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Pending purchases</p>
+                    <p class="ed-value"><span data-count="@Model.PendingPurchases" data-decimals="0">@Model.PendingPurchases</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3 ed-enter" style="--i:10">
+            <div class="ed-stat">
+                <div class="ed-icon is-danger">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 6 4-4 8 8" /><path d="M21 11v6h-6" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Total expenses</p>
+                    <p class="ed-value">GH₵ <span data-count="@Model.TotalExpenses.ToString("0.00", inv)" data-decimals="2">@Model.TotalExpenses.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inventory overview -->
+    <h5 class="ed-title ed-enter" style="--i:11">Inventory overview</h5>
+
+    <div class="row g-3">
+        <div class="col-md-4 ed-enter" style="--i:12">
+            <div class="ed-stat">
+                <div class="ed-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Products in stock</p>
+                    <p class="ed-value"><span data-count="@Model.TotalStockProducts" data-decimals="0">@Model.TotalStockProducts</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 ed-enter" style="--i:13">
+            <div class="ed-stat">
+                <div class="ed-icon is-danger">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
+                </div>
+                <div class="flex-grow-1">
+                    <p class="ed-label">Low-stock products</p>
+                    <p class="ed-value is-danger"><span data-count="@Model.LowStockProducts" data-decimals="0">@Model.LowStockProducts</span></p>
+                    <div class="ed-meter" style="--w:@(lowPercent.ToString("0", inv))%" role="img" aria-label="@lowPercent% of stocked products are low">
+                        <span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 ed-enter" style="--i:14">
+            <div class="ed-stat">
+                <div class="ed-icon is-gold">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h10" /></svg>
+                </div>
+                <div>
+                    <p class="ed-label">Total quantity in stock</p>
+                    <p class="ed-value"><span data-count="@Model.TotalQuantityInStock.ToString("0.00", inv)" data-decimals="2">@Model.TotalQuantityInStock.ToString("N2")</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // Count-up for every number marked with data-count
+            document.querySelectorAll('[data-count]').forEach(function (el) {
+                const target = parseFloat(el.dataset.count);
+                const decimals = parseInt(el.dataset.decimals || '0', 10);
+                if (isNaN(target) || reduce) return;
+
+                const duration = 1200;
+                const start = performance.now();
+                const fmt = new Intl.NumberFormat('en-GH', {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                });
+
+                function tick(now) {
+                    const p = Math.min((now - start) / duration, 1);
+                    const eased = 1 - Math.pow(1 - p, 4);
+                    el.textContent = fmt.format(target * eased);
+                    if (p < 1) requestAnimationFrame(tick);
+                }
+                el.textContent = fmt.format(0);
+                requestAnimationFrame(tick);
+            });
+
+            // Animate the low-stock meter once the page has painted
+            requestAnimationFrame(function () {
+                document.querySelectorAll('.ed-meter').forEach(function (m) {
+                    m.classList.add('is-in');
+                });
+            });
+        })();
+    </script>
+}

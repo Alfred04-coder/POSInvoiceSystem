@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.AspNetCore.Identity;
 using POSInvoiceSystem.Models;
 
 namespace POSInvoiceSystem.Interfaces
@@ -10,6 +11,12 @@ namespace POSInvoiceSystem.Interfaces
         Task<Company?> GetByIdAsync(int id);
 
         Task<bool> CreateAsync(Company company);
+
+        Task<IdentityResult> CreateWithAdminAsync(
+            Company company,
+            string adminFullName,
+            string adminEmail,
+            string adminPassword);
 
         Task<bool> UpdateAsync(Company company);
 

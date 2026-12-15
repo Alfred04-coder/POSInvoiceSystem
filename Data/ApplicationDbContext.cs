@@ -32,6 +32,8 @@ namespace POSInvoiceSystem.Data
         public DbSet<Expense> Expenses { get; set; }
         public DbSet<ExpenseCategory> ExpenseCategories { get; set; }
         public DbSet<PurchasePayment> PurchasePayments { get; set; }
+        public DbSet<BranchProduct> BranchProducts { get; set; }
+ 
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -424,6 +426,57 @@ namespace POSInvoiceSystem.Data
                 .WithMany(p => p.Payments)
                 .HasForeignKey(p => p.PurchaseId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+
+            // BranchProduct - Company
+            builder.Entity<BranchProduct>()
+                .HasOne(bp => bp.Company)
+                .WithMany()
+                .HasForeignKey(bp => bp.CompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // BranchProduct - Branch
+            builder.Entity<BranchProduct>()
+                .HasOne(bp => bp.Branch)
+                .WithMany()
+                .HasForeignKey(bp => new
+                {
+                    bp.CompanyId,
+                    bp.BranchId
+                })
+                .HasPrincipalKey(b => new
+                {
+                    b.CompanyId,
+                    b.BranchId
+                })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // BranchProduct - Product
+            builder.Entity<BranchProduct>()
+                .HasOne(bp => bp.Product)
+                .WithMany(p => p.BranchProducts)
+                .HasForeignKey(bp => new
+                {
+                    bp.CompanyId,
+                    bp.ProductId
+                })
+                .HasPrincipalKey(p => new
+                {
+                    p.CompanyId,
+                    p.ProductId
+                })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Prevent duplicate product assignments
+            builder.Entity<BranchProduct>()
+                .HasIndex(bp => new
+                {
+                    bp.CompanyId,
+                    bp.BranchId,
+                    bp.ProductId
+                })
+                .IsUnique();
+
         }
     }
 }

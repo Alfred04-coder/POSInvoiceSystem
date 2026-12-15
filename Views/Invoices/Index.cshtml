@@ -11,6 +11,12 @@
             <h2 class="fw-bold">Invoices</h2>
             <p class="text-muted mb-0">Manage your sales invoices.</p>
         </div>
+
+        <a asp-controller="Invoices"
+           asp-action="Create"
+           class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i> Create Invoice
+        </a>
     </div>
 
     <div class="card shadow-sm border-0">
@@ -39,6 +45,14 @@
                         {
                             foreach (var invoice in Model)
                             {
+                                var customerName =
+                                invoice.Customer?.CustomerName
+                                ?? invoice.Sale?.Customer?.CustomerName
+                                ?? "Walk-in Customer";
+
+                                var isDraft = invoice.Status == "Draft";
+                                var isIndependentInvoice = invoice.SaleId == null;
+
                                 <tr>
                                     <td class="fw-semibold">
                                         @invoice.InvoiceNumber
@@ -52,9 +66,7 @@
 
                                     <td>@invoice.Branch?.BranchName</td>
 
-                                    <td>
-                                        @(invoice.Sale?.Customer?.CustomerName ?? "Walk-in Customer")
-                                    </td>
+                                    <td>@customerName</td>
 
                                     <td>GH₵ @invoice.TotalAmount.ToString("N2")</td>
 
@@ -65,7 +77,7 @@
                                     </td>
 
                                     <td>
-                                        <span class="badge bg-success">
+                                        <span class="badge @(isDraft ? "bg-secondary" : invoice.Status == "Issued" ? "bg-success" : "bg-info")">
                                             @invoice.Status
                                         </span>
                                     </td>
@@ -77,12 +89,26 @@
                                     </td>
 
                                     <td>
-                                        <a asp-controller="Invoices"
-                                           asp-action="Details"
-                                           asp-route-id="@invoice.InvoiceId"
-                                           class="btn btn-sm btn-primary">
-                                            View Invoice
-                                        </a>
+                                        <div class="d-flex gap-2">
+
+                                            <a asp-controller="Invoices"
+                                               asp-action="Details"
+                                               asp-route-id="@invoice.InvoiceId"
+                                               class="btn btn-sm btn-primary">
+                                                View
+                                            </a>
+
+                                            @if (isDraft && isIndependentInvoice)
+                                            {
+                                                <a asp-controller="Invoices"
+                                                   asp-action="Edit"
+                                                   asp-route-id="@invoice.InvoiceId"
+                                                   class="btn btn-sm btn-warning">
+                                                    Edit
+                                                </a>
+                                            }
+
+                                        </div>
                                     </td>
                                 </tr>
                             }

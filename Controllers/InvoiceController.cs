@@ -26,6 +26,20 @@ namespace POSInvoiceSystem.Controllers
             return View(invoices);
         }
 
+  
+        [HttpGet]
+        public async Task<IActionResult> GetProducts(int branchId)
+        {
+            var products = await _invoiceService.GetProductsByBranchAsync(branchId);
+
+            return Json(products.Select(p => new
+            {
+                productId = p.ProductId,
+                productName = p.ProductName,
+                sku = p.SKU,
+                sellingPrice = p.SellingPrice
+            }));
+        }
         public async Task<IActionResult> Details(int id)
         {
             var invoice = await _invoiceService.GetByIdAsync(id);
@@ -44,7 +58,6 @@ namespace POSInvoiceSystem.Controllers
         public async Task<IActionResult> Create()
         {
             var model = await _invoiceService.GetCreateViewModelAsync();
-
             return View(model);
         }
 
@@ -56,7 +69,6 @@ namespace POSInvoiceSystem.Controllers
             if (!ModelState.IsValid)
             {
                 await LoadInvoiceDropdownsAsync(model);
-
                 return View(model);
             }
 
@@ -71,7 +83,6 @@ namespace POSInvoiceSystem.Controllers
                         "The invoice could not be created. Check the selected customer, products, quantities and discounts.");
 
                     await LoadInvoiceDropdownsAsync(model);
-
                     return View(model);
                 }
 
@@ -83,8 +94,65 @@ namespace POSInvoiceSystem.Controllers
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-
                 return RedirectToAction(nameof(Create));
+            }
+        }
+
+        // GET: Invoices/Edit/5
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var model = await _invoiceService.GetEditViewModelAsync(id);
+
+            if (model == null)
+            {
+                TempData["Error"] =
+                    "Invoice not found or it is not an editable draft.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(model);
+        }
+
+        // POST: Invoices/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(
+            int id,
+            InvoiceViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                await LoadInvoiceDropdownsAsync(model);
+                return View(model);
+            }
+
+            try
+            {
+                var result = await _invoiceService.UpdateDraftAsync(id, model);
+
+                if (!result)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "The invoice could not be updated. It may no longer be a draft, or some selected details are invalid.");
+
+                    await LoadInvoiceDropdownsAsync(model);
+                    return View(model);
+                }
+
+                TempData["Success"] =
+                    "Invoice draft updated successfully. Stock was not changed.";
+
+                return RedirectToAction(
+                    nameof(Details),
+                    new { id });
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
             }
         }
 
@@ -102,25 +170,19 @@ namespace POSInvoiceSystem.Controllers
                     TempData["Error"] =
                         "Invoice could not be issued. Check its status and available branch stock.";
 
-                    return RedirectToAction(
-                        nameof(Details),
-                        new { id });
+                    return RedirectToAction(nameof(Details), new { id });
                 }
 
                 TempData["Success"] =
                     "Invoice issued successfully. Stock has been deducted.";
 
-                return RedirectToAction(
-                    nameof(Details),
-                    new { id });
+                return RedirectToAction(nameof(Details), new { id });
             }
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
 
-                return RedirectToAction(
-                    nameof(Details),
-                    new { id });
+                return RedirectToAction(nameof(Details), new { id });
             }
         }
 
@@ -169,15 +231,19 @@ namespace POSInvoiceSystem.Controllers
             return View(payment);
         }
 
-        private async Task LoadInvoiceDropdownsAsync(
-            InvoiceViewModel model)
+        private async Task LoadInvoiceDropdownsAsync(InvoiceViewModel model)
         {
-            var dropdowns =
-                await _invoiceService.GetCreateViewModelAsync();
+            var dropdowns = await _invoiceService.GetCreateViewModelAsync();
 
             model.Branches = dropdowns.Branches;
             model.Customers = dropdowns.Customers;
-            model.Products = dropdowns.Products;
+
+            model.Products = model.BranchId > 0
+                ? await _invoiceService.GetProductsByBranchAsync(model.BranchId)
+                : new List<POSInvoiceSystem.Models.Product>();
         }
+
+
+
     }
 }

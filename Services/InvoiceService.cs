@@ -1,6 +1,6 @@
 ﻿
 using System.Data;
-using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using POSInvoiceSystem.Data;
@@ -31,14 +31,83 @@ namespace POSInvoiceSystem.Services
             var principal = _httpContextAccessor.HttpContext?.User;
 
             if (principal == null)
-                throw new InvalidOperationException("User is not authenticated.");
+                throw new InvalidOperationException(
+                    "User is not authenticated.");
 
             var user = await _userManager.GetUserAsync(principal);
 
-            if (user == null || !user.IsActive || !user.CompanyId.HasValue)
-                throw new InvalidOperationException("Your user account has no active company assignment.");
+            if (user == null ||
+                !user.IsActive ||
+                !user.CompanyId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "Your user account has no active company assignment.");
+            }
 
             return user;
+        }
+
+        private static bool CanAccessBranch(
+            ApplicationUser user,
+            int companyId,
+            int branchId)
+        {
+            return user.CompanyId == companyId &&
+                   (!user.BranchId.HasValue ||
+                    user.BranchId.Value == branchId);
+        }
+
+        private async Task<bool> BranchExistsAsync(
+            int companyId,
+            int branchId)
+        {
+            return await _context.Branches.AnyAsync(b =>
+                b.CompanyId == companyId &&
+                b.BranchId == branchId &&
+                b.IsActive);
+        }
+
+        // Gets products assigned to a particular branch.
+        private async Task<List<Product>> GetAssignedProductsAsync(
+            int companyId,
+            int branchId)
+        {
+            return await _context.BranchProducts
+                .Where(bp =>
+                    bp.CompanyId == companyId &&
+                    bp.BranchId == branchId &&
+                    bp.IsActive &&
+                    bp.Product != null &&
+                    bp.Product.IsActive)
+                .Select(bp => bp.Product!)
+                .OrderBy(p => p.ProductName)
+                .ToListAsync();
+        }
+
+        // Validates every product against the selected branch.
+        private async Task<bool> ProductsAssignedToBranchAsync(
+            int companyId,
+            int branchId,
+            List<int> productIds)
+        {
+            if (productIds == null || !productIds.Any())
+                return false;
+
+            var distinctIds = productIds.Distinct().ToList();
+
+            var assignedIds = await _context.BranchProducts
+                .Where(bp =>
+                    bp.CompanyId == companyId &&
+                    bp.BranchId == branchId &&
+                    bp.IsActive &&
+                    distinctIds.Contains(bp.ProductId) &&
+                    bp.Product != null &&
+                    bp.Product.IsActive)
+                .Select(bp => bp.ProductId)
+                .Distinct()
+                .ToListAsync();
+
+            return assignedIds.Count == distinctIds.Count;
         }
 
         public async Task<List<Invoice>> GetAllAsync()
@@ -51,15 +120,14 @@ namespace POSInvoiceSystem.Services
                 .Include(i => i.Branch)
                 .Include(i => i.Customer)
                 .Include(i => i.Sale)
-                    .ThenInclude(s => s!.Customer);
+                    .ThenInclude(s => s!.Customer)
+                .AsQueryable();
 
             if (user.BranchId.HasValue)
-                query = query.Where(i => i.BranchId == user.BranchId.Value)
-                    .Include(i => i.Company)
-                    .Include(i => i.Branch)
-                    .Include(i => i.Customer)
-                    .Include(i => i.Sale)
-                        .ThenInclude(s => s!.Customer);
+            {
+                query = query.Where(i =>
+                    i.BranchId == user.BranchId.Value);
+            }
 
             return await query
                 .OrderByDescending(i => i.InvoiceDate)
@@ -71,8 +139,9 @@ namespace POSInvoiceSystem.Services
             var user = await GetCurrentUserAsync();
 
             var query = _context.Invoices
-                .Where(i => i.InvoiceId == id &&
-                            i.CompanyId == user.CompanyId)
+                .Where(i =>
+                    i.InvoiceId == id &&
+                    i.CompanyId == user.CompanyId)
                 .Include(i => i.Company)
                 .Include(i => i.Branch)
                 .Include(i => i.Customer)
@@ -81,10 +150,13 @@ namespace POSInvoiceSystem.Services
                 .Include(i => i.Items)
                     .ThenInclude(item => item.Product)
                 .Include(i => i.Payments)
-                    .AsQueryable();
+                .AsQueryable();
 
             if (user.BranchId.HasValue)
-                query = query.Where(i => i.BranchId == user.BranchId.Value);
+            {
+                query = query.Where(i =>
+                    i.BranchId == user.BranchId.Value);
+            }
 
             return await query.FirstOrDefaultAsync();
         }
@@ -92,14 +164,103 @@ namespace POSInvoiceSystem.Services
         public async Task<InvoiceViewModel> GetCreateViewModelAsync()
         {
             var user = await GetCurrentUserAsync();
-            var companyId = user.CompanyId!.Value;
+            int companyId = user.CompanyId!.Value;
 
             var branchesQuery = _context.Branches
-                .Where(b => b.CompanyId == companyId && b.IsActive);
+                .Where(b =>
+                    b.CompanyId == companyId &&
+                    b.IsActive);
 
             if (user.BranchId.HasValue)
-                branchesQuery = branchesQuery
-                    .Where(b => b.BranchId == user.BranchId.Value);
+            {
+                branchesQuery = branchesQuery.Where(b =>
+                    b.BranchId == user.BranchId.Value);
+            }
+
+            var branches = await branchesQuery
+                .OrderBy(b => b.BranchName)
+                .ToListAsync();
+
+            int branchId = user.BranchId ??
+                           branches.FirstOrDefault()?.BranchId ?? 0;
+
+            return new InvoiceViewModel
+            {
+                CompanyId = companyId,
+                BranchId = branchId,
+
+                Branches = branches,
+
+                Customers = await _context.Customers
+                    .Where(c =>
+                        c.CompanyId == companyId &&
+                        c.IsActive)
+                    .OrderBy(c => c.CustomerName)
+                    .ToListAsync(),
+
+                Products = branchId > 0
+                    ? await GetAssignedProductsAsync(
+                        companyId,
+                        branchId)
+                    : new List<Product>()
+            };
+        }
+
+        // Used by the invoice form when its branch selection changes.
+        public async Task<List<Product>> GetProductsByBranchAsync(
+            int branchId)
+        {
+            var user = await GetCurrentUserAsync();
+            int companyId = user.CompanyId!.Value;
+
+            if (!CanAccessBranch(user, companyId, branchId))
+                return new List<Product>();
+
+            if (!await BranchExistsAsync(companyId, branchId))
+                return new List<Product>();
+
+            return await GetAssignedProductsAsync(
+                companyId,
+                branchId);
+        }
+
+        public async Task<InvoiceViewModel?> GetEditViewModelAsync(
+            int id)
+        {
+            var user = await GetCurrentUserAsync();
+            int companyId = user.CompanyId!.Value;
+
+            var query = _context.Invoices
+                .AsNoTracking()
+                .Where(i =>
+                    i.InvoiceId == id &&
+                    i.CompanyId == companyId &&
+                    i.Status == "Draft" &&
+                    i.SaleId == null)
+                .Include(i => i.Items)
+                .AsQueryable();
+
+            if (user.BranchId.HasValue)
+            {
+                query = query.Where(i =>
+                    i.BranchId == user.BranchId.Value);
+            }
+
+            var invoice = await query.FirstOrDefaultAsync();
+
+            if (invoice == null)
+                return null;
+
+            var branchesQuery = _context.Branches
+                .Where(b =>
+                    b.CompanyId == companyId &&
+                    b.IsActive);
+
+            if (user.BranchId.HasValue)
+            {
+                branchesQuery = branchesQuery.Where(b =>
+                    b.BranchId == user.BranchId.Value);
+            }
 
             var branches = await branchesQuery
                 .OrderBy(b => b.BranchName)
@@ -108,58 +269,71 @@ namespace POSInvoiceSystem.Services
             return new InvoiceViewModel
             {
                 CompanyId = companyId,
-                BranchId = user.BranchId ?? branches.FirstOrDefault()?.BranchId ?? 0,
+                BranchId = invoice.BranchId,
+                CustomerId = invoice.CustomerId,
+                InvoiceDate = invoice.InvoiceDate,
+                DueDate = invoice.DueDate,
+                Discount = invoice.Discount,
+                TaxAmount = invoice.TaxAmount,
+
+                Items = invoice.Items.Select(item =>
+                    new InvoiceItemViewModel
+                    {
+                        ProductId = item.ProductId,
+                        Quantity = (int)item.Quantity,
+                        Discount = item.Discount
+                    }).ToList(),
+
                 Branches = branches,
 
                 Customers = await _context.Customers
-                    .Where(c => c.CompanyId == companyId && c.IsActive)
+                    .Where(c =>
+                        c.CompanyId == companyId &&
+                        c.IsActive)
                     .OrderBy(c => c.CustomerName)
                     .ToListAsync(),
 
-                Products = await _context.Products
-                    .Where(p => p.CompanyId == companyId && p.IsActive)
-                    .OrderBy(p => p.ProductName)
-                    .ToListAsync()
+                Products = await GetAssignedProductsAsync(
+                    companyId,
+                    invoice.BranchId)
             };
         }
 
-        public async Task<bool> CreateDraftAsync(InvoiceViewModel model)
+        public async Task<bool> CreateDraftAsync(
+            InvoiceViewModel model)
         {
             var user = await GetCurrentUserAsync();
-            var companyId = user.CompanyId!.Value;
+            int companyId = user.CompanyId!.Value;
 
-            if (model.Items == null || !model.Items.Any())
-                return false;
-
-            if (model.Discount < 0 || model.TaxAmount < 0)
-                return false;
-
-            if (user.BranchId.HasValue &&
-                model.BranchId != user.BranchId.Value)
-                return false;
-
-            var branchExists = await _context.Branches.AnyAsync(b =>
-                b.CompanyId == companyId &&
-                b.BranchId == model.BranchId &&
-                b.IsActive);
-
-            if (!branchExists)
-                return false;
-
-            if (model.CustomerId.HasValue)
+            if (model.Items == null ||
+                !model.Items.Any() ||
+                model.Discount < 0 ||
+                model.TaxAmount < 0)
             {
-                var customerExists = await _context.Customers.AnyAsync(c =>
-                    c.CompanyId == companyId &&
-                    c.CustomerId == model.CustomerId.Value &&
-                    c.IsActive);
+                return false;
+            }
 
-                if (!customerExists)
-                    return false;
+            if (!CanAccessBranch(
+                user,
+                companyId,
+                model.BranchId))
+            {
+                return false;
             }
 
             if (model.DueDate.HasValue &&
                 model.DueDate.Value.Date < model.InvoiceDate.Date)
+            {
                 return false;
+            }
+
+            if (model.Items.Any(item =>
+                item.ProductId <= 0 ||
+                item.Quantity <= 0 ||
+                item.Discount < 0))
+            {
+                return false;
+            }
 
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
@@ -167,6 +341,51 @@ namespace POSInvoiceSystem.Services
 
             try
             {
+                if (!await BranchExistsAsync(
+                    companyId,
+                    model.BranchId))
+                {
+                    return false;
+                }
+
+                if (model.CustomerId.HasValue)
+                {
+                    var customerExists =
+                        await _context.Customers.AnyAsync(c =>
+                            c.CompanyId == companyId &&
+                            c.CustomerId == model.CustomerId.Value &&
+                            c.IsActive);
+
+                    if (!customerExists)
+                        return false;
+                }
+
+                var productIds = model.Items
+                    .Select(i => i.ProductId)
+                    .Distinct()
+                    .ToList();
+
+                if (!await ProductsAssignedToBranchAsync(
+                    companyId,
+                    model.BranchId,
+                    productIds))
+                {
+                    return false;
+                }
+
+                var products = await _context.Products
+                    .Where(p =>
+                        p.CompanyId == companyId &&
+                        p.IsActive &&
+                        productIds.Contains(p.ProductId))
+                    .ToDictionaryAsync(p => p.ProductId);
+
+                if (products.Count != productIds.Count)
+                    return false;
+
+                decimal subTotal = 0;
+                decimal itemDiscountTotal = 0;
+
                 var invoice = new Invoice
                 {
                     CompanyId = companyId,
@@ -183,24 +402,9 @@ namespace POSInvoiceSystem.Services
                     InvoiceNumber = string.Empty
                 };
 
-                decimal subTotal = 0;
-                decimal itemDiscountTotal = 0;
-
                 foreach (var item in model.Items)
                 {
-                    if (item.ProductId <= 0 ||
-                        item.Quantity <= 0 ||
-                        item.Discount < 0)
-                        return false;
-
-                    var product = await _context.Products
-                        .FirstOrDefaultAsync(p =>
-                            p.CompanyId == companyId &&
-                            p.ProductId == item.ProductId &&
-                            p.IsActive);
-
-                    if (product == null)
-                        return false;
+                    var product = products[item.ProductId];
 
                     decimal lineGross =
                         product.SellingPrice * item.Quantity;
@@ -208,7 +412,8 @@ namespace POSInvoiceSystem.Services
                     if (item.Discount > lineGross)
                         return false;
 
-                    decimal lineTotal = lineGross - item.Discount;
+                    decimal lineTotal =
+                        lineGross - item.Discount;
 
                     subTotal += lineGross;
                     itemDiscountTotal += item.Discount;
@@ -225,8 +430,11 @@ namespace POSInvoiceSystem.Services
                     });
                 }
 
-                if (model.Discount > subTotal - itemDiscountTotal)
+                if (model.Discount >
+                    subTotal - itemDiscountTotal)
+                {
                     return false;
+                }
 
                 decimal totalAmount =
                     subTotal -
@@ -261,10 +469,195 @@ namespace POSInvoiceSystem.Services
             }
         }
 
+        public async Task<bool> UpdateDraftAsync(
+            int id,
+            InvoiceViewModel model)
+        {
+            var user = await GetCurrentUserAsync();
+            int companyId = user.CompanyId!.Value;
+
+            if (model.Items == null ||
+                !model.Items.Any() ||
+                model.Discount < 0 ||
+                model.TaxAmount < 0)
+            {
+                return false;
+            }
+
+            if (!CanAccessBranch(
+                user,
+                companyId,
+                model.BranchId))
+            {
+                return false;
+            }
+
+            if (model.DueDate.HasValue &&
+                model.DueDate.Value.Date < model.InvoiceDate.Date)
+            {
+                return false;
+            }
+
+            if (model.Items.Any(item =>
+                item.ProductId <= 0 ||
+                item.Quantity <= 0 ||
+                item.Discount < 0))
+            {
+                return false;
+            }
+
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable);
+
+            try
+            {
+                var invoiceQuery = _context.Invoices
+                    .Include(i => i.Items)
+                    .Where(i =>
+                        i.InvoiceId == id &&
+                        i.CompanyId == companyId &&
+                        i.Status == "Draft" &&
+                        i.SaleId == null);
+
+                if (user.BranchId.HasValue)
+                {
+                    invoiceQuery = invoiceQuery.Where(i =>
+                        i.BranchId == user.BranchId.Value);
+                }
+
+                var invoice = await invoiceQuery.FirstOrDefaultAsync();
+
+                if (invoice == null)
+                    return false;
+
+                if (!await BranchExistsAsync(
+                    companyId,
+                    model.BranchId))
+                {
+                    return false;
+                }
+
+                if (model.CustomerId.HasValue)
+                {
+                    var customerExists =
+                        await _context.Customers.AnyAsync(c =>
+                            c.CompanyId == companyId &&
+                            c.CustomerId == model.CustomerId.Value &&
+                            c.IsActive);
+
+                    if (!customerExists)
+                        return false;
+                }
+
+                var productIds = model.Items
+                    .Select(i => i.ProductId)
+                    .Distinct()
+                    .ToList();
+
+                if (!await ProductsAssignedToBranchAsync(
+                    companyId,
+                    model.BranchId,
+                    productIds))
+                {
+                    return false;
+                }
+
+                var products = await _context.Products
+                    .Where(p =>
+                        p.CompanyId == companyId &&
+                        p.IsActive &&
+                        productIds.Contains(p.ProductId))
+                    .ToDictionaryAsync(p => p.ProductId);
+
+                if (products.Count != productIds.Count)
+                    return false;
+
+                decimal subTotal = 0;
+                decimal itemDiscountTotal = 0;
+
+                var updatedItems = new List<InvoiceItem>();
+
+                foreach (var item in model.Items)
+                {
+                    var product = products[item.ProductId];
+
+                    decimal lineGross =
+                        product.SellingPrice * item.Quantity;
+
+                    if (item.Discount > lineGross)
+                        return false;
+
+                    decimal lineTotal =
+                        lineGross - item.Discount;
+
+                    subTotal += lineGross;
+                    itemDiscountTotal += item.Discount;
+
+                    updatedItems.Add(new InvoiceItem
+                    {
+                        CompanyId = companyId,
+                        InvoiceId = invoice.InvoiceId,
+                        ProductId = product.ProductId,
+                        Quantity = item.Quantity,
+                        UnitPrice = product.SellingPrice,
+                        UnitCost = product.CostPrice,
+                        Discount = item.Discount,
+                        TotalAmount = lineTotal
+                    });
+                }
+
+                if (model.Discount >
+                    subTotal - itemDiscountTotal)
+                {
+                    return false;
+                }
+
+                decimal totalAmount =
+                    subTotal -
+                    itemDiscountTotal -
+                    model.Discount +
+                    model.TaxAmount;
+
+                if (totalAmount < 0)
+                    return false;
+
+                // Replace invoice items without changing stock.
+                _context.InvoiceItems.RemoveRange(invoice.Items);
+                invoice.Items.Clear();
+
+                foreach (var item in updatedItems)
+                {
+                    invoice.Items.Add(item);
+                }
+
+                invoice.BranchId = model.BranchId;
+                invoice.CustomerId = model.CustomerId;
+                invoice.InvoiceDate = model.InvoiceDate;
+                invoice.DueDate = model.DueDate;
+                invoice.SubTotal = subTotal;
+                invoice.Discount = model.Discount;
+                invoice.TaxAmount = model.TaxAmount;
+                invoice.TotalAmount = totalAmount;
+                invoice.Balance = totalAmount - invoice.AmountPaid;
+
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
         public async Task<bool> IssueInvoiceAsync(int invoiceId)
         {
             var user = await GetCurrentUserAsync();
-            var companyId = user.CompanyId!.Value;
+            int companyId = user.CompanyId!.Value;
 
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
@@ -282,11 +675,24 @@ namespace POSInvoiceSystem.Services
                     invoice.SaleId.HasValue ||
                     invoice.Status != "Draft" ||
                     !invoice.Items.Any())
+                {
                     return false;
+                }
 
-                if (user.BranchId.HasValue &&
-                    invoice.BranchId != user.BranchId.Value)
+                if (!CanAccessBranch(
+                    user,
+                    companyId,
+                    invoice.BranchId))
+                {
                     return false;
+                }
+
+                if (!await BranchExistsAsync(
+                    companyId,
+                    invoice.BranchId))
+                {
+                    return false;
+                }
 
                 var groupedItems = invoice.Items
                     .GroupBy(i => i.ProductId)
@@ -297,13 +703,26 @@ namespace POSInvoiceSystem.Services
                     })
                     .ToList();
 
-                var stocks = new List<(ProductStock Stock, decimal Quantity)>();
+                if (!await ProductsAssignedToBranchAsync(
+                    companyId,
+                    invoice.BranchId,
+                    groupedItems.Select(i => i.ProductId).ToList()))
+                {
+                    return false;
+                }
+
+                var stocks = new List<(
+                    ProductStock Stock,
+                    decimal Quantity)>();
 
                 foreach (var item in groupedItems)
                 {
                     if (item.Quantity <= 0 ||
-                        item.Quantity != decimal.Truncate(item.Quantity))
+                        item.Quantity != decimal.Truncate(
+                            item.Quantity))
+                    {
                         return false;
+                    }
 
                     var stock = await _context.ProductStocks
                         .FirstOrDefaultAsync(s =>
@@ -313,7 +732,9 @@ namespace POSInvoiceSystem.Services
 
                     if (stock == null ||
                         stock.QuantityInStock < item.Quantity)
+                    {
                         return false;
+                    }
 
                     stocks.Add((stock, item.Quantity));
                 }

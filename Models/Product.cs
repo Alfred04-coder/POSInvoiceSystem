@@ -40,5 +40,7 @@ namespace POSInvoiceSystem.Models
         public Company Company { get; set; } = null!;
 
         public Category Category { get; set; } = null!;
+        public ICollection<BranchProduct> BranchProducts { get; set; }
+    = new List<BranchProduct>();
     }
 }

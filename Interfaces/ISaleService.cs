@@ -16,7 +16,9 @@ namespace POSInvoiceSystem.Interfaces
 
         Task<List<Customer>> GetCustomersByCompanyAsync(int companyId);
 
-        Task<List<Product>> GetProductsByCompanyAsync(int companyId);
+        Task<List<Product>> GetProductsByBranchAsync(
+            int companyId,
+            int branchId);
 
         Task<bool> CompleteSaleAsync(SaleViewModel model);
     }

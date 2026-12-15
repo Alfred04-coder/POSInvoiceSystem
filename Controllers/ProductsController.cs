@@ -161,5 +161,45 @@ namespace POSInvoiceSystem.Controllers
                 "CategoryName",
                 selectedCategoryId);
         }
+
+
+        [HttpGet]
+        public async Task<IActionResult> ManageBranches(int id)
+        {
+            var model = await _productService
+                .GetBranchAssignmentAsync(id);
+
+            if (model == null)
+                return NotFound();
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ManageBranches(
+            BranchProductAssignmentViewModel model)
+        {
+            var result = await _productService
+                .UpdateBranchAssignmentsAsync(
+                    model.ProductId,
+                    model.SelectedBranchIds ?? new List<int>());
+
+            if (!result)
+            {
+                TempData["Error"] =
+                    "Unable to update branch assignments. Check the product and selected branches.";
+
+                return RedirectToAction(
+                    nameof(ManageBranches),
+                    new { id = model.ProductId });
+            }
+
+            TempData["Success"] =
+                "Product branch assignments updated successfully.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
     }
 }

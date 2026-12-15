@@ -1,12 +1,12 @@
 ﻿@model POSInvoiceSystem.ViewModels.UserViewModel
 
 @{
-    ViewData["Title"] = "Add Staff";
+    ViewData["Title"] = "Add Employee";
 }
 
 <div class="container-fluid">
-    <h2 class="mb-2">Add Staff Member</h2>
-    <p class="text-muted mb-4">Create a new staff account.</p>
+    <h2 class="mb-2">Add Employee</h2>
+    <p class="text-muted mb-4">Create a new employee account.</p>
 
     <div class="card shadow-sm">
         <div class="card-body">
@@ -33,7 +33,9 @@
 
                     <div class="col-md-6 mb-3">
                         <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" />
+                        <input asp-for="Password"
+                               class="form-control"
+                               type="password" />
                         <span asp-validation-for="Password"
                               class="text-danger"></span>
                     </div>
@@ -64,8 +66,12 @@
 
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Role</label>
-                        <input value="Staff" class="form-control" readonly />
-                        <input asp-for="Role" type="hidden" value="Staff" />
+                        <input value="Employee"
+                               class="form-control"
+                               readonly />
+                        <input asp-for="Role"
+                               type="hidden"
+                               value="Employee" />
                     </div>
 
                     <div class="col-md-6 mb-3">
@@ -82,7 +88,7 @@
 
                 <div class="mt-3">
                     <button type="submit" class="btn btn-success">
-                        Create Staff Account
+                        Create Employee Account
                     </button>
 
                     <a asp-action="Index" class="btn btn-secondary">
@@ -94,14 +100,16 @@
     </div>
 </div>
 
-
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-            const companySelect = document.getElementById("CompanyId");
-            const branchSelect = document.getElementById("BranchId");
+            const companySelect =
+                document.getElementById("CompanyId");
+
+            const branchSelect =
+                document.getElementById("BranchId");
 
             companySelect.addEventListener("change", async function () {
                 branchSelect.innerHTML =
@@ -112,7 +120,8 @@
                 if (!companyId) return;
 
                 const response = await fetch(
-                    '@Url.Action("GetBranches", "Users")?companyId=' + companyId
+                    '@Url.Action("GetBranches", "Users")?companyId='
+                    + companyId
                 );
 
                 if (!response.ok) return;
@@ -131,4 +140,3 @@
         });
     </script>
 }
-

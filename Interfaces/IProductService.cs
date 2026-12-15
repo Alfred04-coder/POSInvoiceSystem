@@ -21,5 +21,13 @@ namespace POSInvoiceSystem.Interfaces
         Task<bool> UpdateAsync(ProductViewModel model);
 
         Task<bool> DeactivateAsync(int id);
+
+        // Branch product assignments
+        Task<BranchProductAssignmentViewModel?>
+            GetBranchAssignmentAsync(int productId);
+
+        Task<bool> UpdateBranchAssignmentsAsync(
+            int productId,
+            List<int> branchIds);
     }
 }

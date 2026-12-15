@@ -42,7 +42,7 @@ namespace POSInvoiceSystem.Services
                 return false;
             }
 
-            if (model.Role != "Staff")
+            if (model.Role != "Employee")
                 return false;
 
             var company = await _context.Companies
@@ -85,7 +85,7 @@ namespace POSInvoiceSystem.Services
                 return false;
 
             var roleResult = await _userManager.AddToRoleAsync(
-                user, "Staff");
+                user, "Employee");
 
             if (!roleResult.Succeeded)
             {
@@ -178,7 +178,7 @@ namespace POSInvoiceSystem.Services
 
         public async Task<List<ApplicationUser>> GetStaffAsync()
         {
-            var users = await _userManager.GetUsersInRoleAsync("Staff");
+            var users = await _userManager.GetUsersInRoleAsync("Employee");
 
             return users
                 .OrderBy(u => u.FullName)

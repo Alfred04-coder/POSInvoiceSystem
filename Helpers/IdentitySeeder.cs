@@ -9,7 +9,14 @@ namespace POSInvoiceSystem.Helpers
         public static async Task SeedRolesAsync(
             RoleManager<IdentityRole> roleManager)
         {
-            string[] roles = { "Admin", "Staff" };
+            string[] roles =
+            {
+                "Admin",
+                "CompanyAdmin",
+                "BranchManager",
+                "Employee",
+                "Staff"
+            };
 
             foreach (string role in roles)
             {
@@ -39,10 +46,12 @@ namespace POSInvoiceSystem.Helpers
                     "Admin password is not configured.");
             }
 
-            string email = "admin@gmail.com";
+            const string email = "admin@gmail.com";
 
             var admin = await userManager.FindByEmailAsync(email);
 
+            // Create the system administrator only if the account
+            // does not already exist.
             if (admin == null)
             {
                 admin = new ApplicationUser
@@ -51,11 +60,13 @@ namespace POSInvoiceSystem.Helpers
                     Email = email,
                     FullName = "System Administrator",
                     IsActive = true,
-                    EmailConfirmed = true
+                    EmailConfirmed = true,
+                    CreatedAt = DateTime.UtcNow
                 };
 
                 var result = await userManager.CreateAsync(
-                    admin, adminPassword);
+                    admin,
+                    adminPassword);
 
                 if (!result.Succeeded)
                 {
@@ -66,10 +77,12 @@ namespace POSInvoiceSystem.Helpers
                 }
             }
 
+            // Ensure the system administrator has the Admin role.
             if (!await userManager.IsInRoleAsync(admin, "Admin"))
             {
                 var roleResult = await userManager.AddToRoleAsync(
-                    admin, "Admin");
+                    admin,
+                    "Admin");
 
                 if (!roleResult.Succeeded)
                 {
@@ -80,37 +93,5 @@ namespace POSInvoiceSystem.Helpers
                 }
             }
         }
-
-
-        public static async Task ResetAdminPasswordAsync(
-            UserManager<ApplicationUser> userManager,
-            string adminPassword)
-        {
-            var admin = await userManager.FindByEmailAsync("admin@gmail.com");
-
-            if (admin == null)
-            {
-                throw new Exception("Administrator account was not found.");
-            }
-
-            var token = await userManager.GeneratePasswordResetTokenAsync(admin);
-
-            var result = await userManager.ResetPasswordAsync(
-                admin,
-                token,
-                adminPassword);
-
-            if (!result.Succeeded)
-            {
-                throw new Exception(
-                    "Password reset failed: " +
-                    string.Join(", ",
-                        result.Errors.Select(e => e.Description)));
-            }
-
-            await userManager.ResetAccessFailedCountAsync(admin);
-            await userManager.SetLockoutEndDateAsync(admin, null);
-        }
-
     }
 }

@@ -276,6 +276,39 @@ namespace POSInvoiceSystem.Migrations
                     b.ToTable("Branches");
                 });
 
+            modelBuilder.Entity("POSInvoiceSystem.Models.BranchProduct", b =>
+                {
+                    b.Property<int>("BranchProductId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BranchProductId"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BranchProductId");
+
+                    b.HasIndex("CompanyId", "ProductId");
+
+                    b.HasIndex("CompanyId", "BranchId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("BranchProducts");
+                });
+
             modelBuilder.Entity("POSInvoiceSystem.Models.Category", b =>
                 {
                     b.Property<int>("CategoryId")
@@ -1109,6 +1142,35 @@ namespace POSInvoiceSystem.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("POSInvoiceSystem.Models.BranchProduct", b =>
+                {
+                    b.HasOne("POSInvoiceSystem.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("POSInvoiceSystem.Models.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "BranchId")
+                        .HasPrincipalKey("CompanyId", "BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("POSInvoiceSystem.Models.Product", "Product")
+                        .WithMany("BranchProducts")
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("POSInvoiceSystem.Models.Category", b =>
                 {
                     b.HasOne("POSInvoiceSystem.Models.Company", "Company")
@@ -1477,6 +1539,11 @@ namespace POSInvoiceSystem.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("POSInvoiceSystem.Models.Product", b =>
+                {
+                    b.Navigation("BranchProducts");
                 });
 
             modelBuilder.Entity("POSInvoiceSystem.Models.Purchase", b =>

@@ -1,0 +1,493 @@
+﻿@using System.Globalization
+@model POSInvoiceSystem.ViewModels.InvoiceViewModel
+
+@{
+    ViewData["Title"] = "Edit Draft Invoice";
+    var itemCount = Math.Max(Model.Items?.Count ?? 0, 1);
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Edit Draft Invoice</h2>
+            <p class="text-muted mb-0">Update invoice details before issuing the invoice.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Invoices</a>
+    </div>
+
+    <div class="alert alert-info">
+        <strong>Draft invoice:</strong>
+        Changes made here will not affect branch stock.
+    </div>
+
+    <form asp-action="Edit" method="post" id="invoiceForm">
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Invoice Information</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="BranchId" class="form-label">Branch</label>
+                        <select asp-for="BranchId" class="form-select" id="branchSelect">
+                            <option value="">-- Select Branch --</option>
+                            @foreach (var branch in Model.Branches)
+                            {
+                                <option value="@branch.BranchId">@branch.BranchName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="BranchId" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="CustomerId" class="form-label">Customer</label>
+                        <select asp-for="CustomerId" class="form-select">
+                            <option value="">Walk-in Customer</option>
+                            @foreach (var customer in Model.Customers)
+                            {
+                                <option value="@customer.CustomerId">@customer.CustomerName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CustomerId" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="InvoiceDate" class="form-label">Invoice Date</label>
+                        <input asp-for="InvoiceDate"
+                               type="date"
+                               class="form-control"
+                               value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" />
+                        <span asp-validation-for="InvoiceDate" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="DueDate" class="form-label">Due Date</label>
+                        <input asp-for="DueDate"
+                               type="date"
+                               class="form-control"
+                               value="@Model.DueDate?.ToString("yyyy-MM-dd")" />
+                        <span asp-validation-for="DueDate" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Invoice Products</h5>
+                <button type="button" class="btn btn-sm btn-primary" id="addItem">
+                    + Add Product
+                </button>
+            </div>
+
+            <div class="card-body">
+                <div id="productMessage" class="alert alert-info d-none"></div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="min-width:250px;">Product</th>
+                                <th style="width:130px;">Quantity</th>
+                                <th style="width:150px;">Unit Price</th>
+                                <th style="width:150px;">Line Discount</th>
+                                <th style="width:150px;">Line Total</th>
+                                <th style="width:80px;">Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="invoiceItems">
+                            @for (var i = 0; i < itemCount; i++)
+                            {
+                                var item = Model.Items != null && i < Model.Items.Count
+                                ? Model.Items[i]
+                                : new POSInvoiceSystem.ViewModels.InvoiceItemViewModel
+                                {
+                                    Quantity = 1
+                                };
+
+                                <tr class="invoice-item">
+                                    <td>
+                                        <select name="Items[@i].ProductId"
+                                                class="form-select product-select"
+                                                required>
+                                            <option value="">-- Select Product --</option>
+                                            @foreach (var product in Model.Products)
+                                            {
+                                                <option value="@product.ProductId"
+                                                        data-price="@product.SellingPrice.ToString(CultureInfo.InvariantCulture)"
+                                                        data-sku="@product.SKU"
+                                                        selected="@(item.ProductId == product.ProductId)">
+                                                    @product.ProductName
+                                                    @if (!string.IsNullOrWhiteSpace(product.SKU))
+                                                    {
+                                                        <text> (@product.SKU)</text>
+                                                    }
+                                                </option>
+                                            }
+                                        </select>
+                                    </td>
+
+                                    <td>
+                                        <input type="number"
+                                               name="Items[@i].Quantity"
+                                               class="form-control quantity-input"
+                                               min="1"
+                                               step="1"
+                                               value="@item.Quantity"
+                                               required />
+                                    </td>
+
+                                    <td>
+                                        <input type="text"
+                                               class="form-control unit-price"
+                                               value="0.00"
+                                               readonly />
+                                    </td>
+
+                                    <td>
+                                        <input type="number"
+                                               name="Items[@i].Discount"
+                                               class="form-control discount-input"
+                                               min="0"
+                                               step="0.01"
+                                               value="@item.Discount"
+                                               required />
+                                    </td>
+
+                                    <td>
+                                        <input type="text"
+                                               class="form-control line-total"
+                                               value="0.00"
+                                               readonly />
+                                    </td>
+
+                                    <td>
+                                        <button type="button" class="btn btn-danger btn-sm remove-item">
+                                            Remove
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="row justify-content-end">
+            <div class="col-md-5 col-lg-4">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Invoice Summary</h5>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-3">
+                            <span>Subtotal</span>
+                            <strong id="subTotal">GH₵ 0.00</strong>
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <span>Product Discounts</span>
+                            <strong id="itemDiscountTotal">GH₵ 0.00</strong>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Discount" class="form-label">Overall Discount</label>
+                            <input asp-for="Discount"
+                                   type="number"
+                                   min="0"
+                                   step="0.01"
+                                   class="form-control"
+                                   id="overallDiscount" />
+                            <span asp-validation-for="Discount" class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="TaxAmount" class="form-label">Tax Amount</label>
+                            <input asp-for="TaxAmount"
+                                   type="number"
+                                   min="0"
+                                   step="0.01"
+                                   class="form-control"
+                                   id="taxAmount" />
+                            <span asp-validation-for="TaxAmount" class="text-danger"></span>
+                        </div>
+
+                        <hr />
+
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-bold">Grand Total</span>
+                            <strong class="fs-5 text-success" id="grandTotal">GH₵ 0.00</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2 mb-4">
+                    <button type="submit" class="btn btn-success btn-lg">
+                        Update Draft Invoice
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<template id="invoiceItemTemplate">
+    <tr class="invoice-item">
+        <td>
+            <select name="Items[__index__].ProductId"
+                    class="form-select product-select"
+                    required>
+                <option value="">-- Select Product --</option>
+            </select>
+        </td>
+        <td>
+            <input type="number"
+                   name="Items[__index__].Quantity"
+                   class="form-control quantity-input"
+                   min="1" step="1" value="1" required />
+        </td>
+        <td>
+            <input type="text" class="form-control unit-price" value="0.00" readonly />
+        </td>
+        <td>
+            <input type="number"
+                   name="Items[__index__].Discount"
+                   class="form-control discount-input"
+                   min="0" step="0.01" value="0" required />
+        </td>
+        <td>
+            <input type="text" class="form-control line-total" value="0.00" readonly />
+        </td>
+        <td>
+            <button type="button" class="btn btn-danger btn-sm remove-item">Remove</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const itemsContainer = document.getElementById("invoiceItems");
+            const template = document.getElementById("invoiceItemTemplate");
+            const addButton = document.getElementById("addItem");
+            const branchSelect = document.getElementById("branchSelect");
+            const overallDiscount = document.getElementById("overallDiscount");
+            const taxAmount = document.getElementById("taxAmount");
+            const productMessage = document.getElementById("productMessage");
+
+            let requestNumber = 0;
+
+            function getInitialProducts() {
+                const firstSelect = itemsContainer.querySelector(".product-select");
+
+                if (!firstSelect) return [];
+
+                return Array.from(firstSelect.options)
+                    .filter(option => option.value)
+                    .map(option => ({
+                        productId: Number(option.value),
+                        productName: option.textContent.trim(),
+                        sku: option.dataset.sku || "",
+                        sellingPrice: Number(option.dataset.price || 0)
+                    }));
+            }
+
+            let products = getInitialProducts();
+
+            function money(value) {
+                return "GH₵ " + value.toFixed(2);
+            }
+
+            function fillProductSelect(select, selectedId = "") {
+                select.innerHTML = '<option value="">-- Select Product --</option>';
+
+                products.forEach(product => {
+                    const option = document.createElement("option");
+                    option.value = product.productId;
+                    option.textContent = product.productName +
+                        (product.sku ? ` (${product.sku})` : "");
+                    option.dataset.price = product.sellingPrice;
+                    option.dataset.sku = product.sku || "";
+                    select.appendChild(option);
+                });
+
+                if (selectedId) {
+                    select.value = selectedId;
+                }
+            }
+
+            function refreshAllProductSelects() {
+                itemsContainer.querySelectorAll(".product-select").forEach(select => {
+                    fillProductSelect(select);
+                });
+
+                fillProductSelect(
+                    template.content.querySelector(".product-select")
+                );
+
+                calculateTotals();
+            }
+
+            async function loadProductsForBranch() {
+                const currentRequest = ++requestNumber;
+                const branchId = branchSelect.value;
+
+                products = [];
+
+                if (!branchId) {
+                    refreshAllProductSelects();
+                    productMessage.textContent = "Select a branch to load its products.";
+                    productMessage.classList.remove("d-none");
+                    return;
+                }
+
+                productMessage.textContent = "Loading products for the selected branch...";
+                productMessage.classList.remove("d-none");
+
+                try {
+                    const response = await fetch(
+                        `/Invoices/GetProducts?branchId=${encodeURIComponent(branchId)}`
+                    );
+
+                    if (currentRequest !== requestNumber) return;
+
+                    if (!response.ok) {
+                        throw new Error("Unable to load products.");
+                    }
+
+                    products = await response.json();
+
+                    if (currentRequest !== requestNumber) return;
+
+                    refreshAllProductSelects();
+
+                    if (products.length === 0) {
+                        productMessage.textContent =
+                            "No active products have been assigned to this branch.";
+                        productMessage.classList.remove("d-none");
+                    } else {
+                        productMessage.classList.add("d-none");
+                    }
+                } catch (error) {
+                    if (currentRequest !== requestNumber) return;
+
+                    products = [];
+                    refreshAllProductSelects();
+
+                    productMessage.textContent =
+                        "Products could not be loaded. Please try again.";
+                    productMessage.classList.remove("d-none");
+
+                    console.error(error);
+                }
+            }
+
+            function calculateTotals() {
+                let subTotal = 0;
+                let itemDiscountTotal = 0;
+
+                itemsContainer.querySelectorAll(".invoice-item").forEach(row => {
+                    const productSelect = row.querySelector(".product-select");
+                    const quantityInput = row.querySelector(".quantity-input");
+                    const discountInput = row.querySelector(".discount-input");
+
+                    const selectedOption =
+                        productSelect.options[productSelect.selectedIndex];
+
+                    const price = Number(selectedOption?.dataset.price || 0);
+                    const quantity = Math.max(0, Number(quantityInput.value || 0));
+                    const discount = Math.max(0, Number(discountInput.value || 0));
+
+                    const gross = price * quantity;
+                    const lineTotal = Math.max(0, gross - discount);
+
+                    row.querySelector(".unit-price").value = price.toFixed(2);
+                    row.querySelector(".line-total").value = lineTotal.toFixed(2);
+
+                    subTotal += gross;
+                    itemDiscountTotal += discount;
+                });
+
+                const overall = Math.max(0, Number(overallDiscount.value || 0));
+                const tax = Math.max(0, Number(taxAmount.value || 0));
+
+                const grandTotal = Math.max(
+                    0,
+                    subTotal - itemDiscountTotal - overall + tax
+                );
+
+                document.getElementById("subTotal").textContent = money(subTotal);
+                document.getElementById("itemDiscountTotal").textContent =
+                    money(itemDiscountTotal);
+                document.getElementById("grandTotal").textContent = money(grandTotal);
+            }
+
+            function reindexItems() {
+                itemsContainer.querySelectorAll(".invoice-item").forEach((row, index) => {
+                    row.querySelector(".product-select").name =
+                        `Items[${index}].ProductId`;
+
+                    row.querySelector(".quantity-input").name =
+                        `Items[${index}].Quantity`;
+
+                    row.querySelector(".discount-input").name =
+                        `Items[${index}].Discount`;
+                });
+            }
+
+            addButton.addEventListener("click", function () {
+                const index = itemsContainer.querySelectorAll(".invoice-item").length;
+                const fragment = template.content.cloneNode(true);
+                const row = fragment.querySelector(".invoice-item");
+
+                row.querySelector(".product-select").name =
+                    `Items[${index}].ProductId`;
+
+                row.querySelector(".quantity-input").name =
+                    `Items[${index}].Quantity`;
+
+                row.querySelector(".discount-input").name =
+                    `Items[${index}].Discount`;
+
+                fillProductSelect(row.querySelector(".product-select"));
+
+                itemsContainer.appendChild(fragment);
+                calculateTotals();
+            });
+
+            itemsContainer.addEventListener("click", function (event) {
+                if (event.target.classList.contains("remove-item")) {
+                    const rows = itemsContainer.querySelectorAll(".invoice-item");
+
+                    if (rows.length > 1) {
+                        event.target.closest("tr").remove();
+                        reindexItems();
+                        calculateTotals();
+                    }
+                }
+            });
+
+            itemsContainer.addEventListener("input", calculateTotals);
+            itemsContainer.addEventListener("change", calculateTotals);
+
+            overallDiscount.addEventListener("input", calculateTotals);
+            taxAmount.addEventListener("input", calculateTotals);
+
+            branchSelect.addEventListener("change", loadProductsForBranch);
+
+            refreshAllProductSelects();
+            calculateTotals();
+        });
+    </script>
+}

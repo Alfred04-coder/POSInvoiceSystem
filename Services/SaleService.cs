@@ -1,52 +1,118 @@
 ﻿
+using System.Data;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using POSInvoiceSystem.Data;
 using POSInvoiceSystem.Interfaces;
 using POSInvoiceSystem.Models;
 using POSInvoiceSystem.ViewModels;
-using System.Data;
-using System.Security.Claims;
 
 namespace POSInvoiceSystem.Services
 {
     public class SaleService : ISaleService
     {
         private readonly ApplicationDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public SaleService(
             ApplicationDbContext context,
+            UserManager<ApplicationUser> userManager,
             IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
+            _userManager = userManager;
             _httpContextAccessor = httpContextAccessor;
+        }
+
+        private async Task<ApplicationUser> GetCurrentUserAsync()
+        {
+            var principal = _httpContextAccessor.HttpContext?.User;
+
+            if (principal == null)
+                throw new InvalidOperationException(
+                    "User is not authenticated.");
+
+            var user = await _userManager.GetUserAsync(principal);
+
+            if (user == null ||
+                !user.IsActive ||
+                !user.CompanyId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "Your user account has no active company assignment.");
+            }
+
+            return user;
+        }
+
+        private static bool CanAccessBranch(
+            ApplicationUser user,
+            int companyId,
+            int branchId)
+        {
+            return user.CompanyId == companyId &&
+                   (!user.BranchId.HasValue ||
+                    user.BranchId.Value == branchId);
         }
 
         public async Task<List<Sale>> GetAllAsync()
         {
-            return await _context.Sales
+            var user = await GetCurrentUserAsync();
+
+            var query = _context.Sales
+                .Where(s =>
+                    s.CompanyId == user.CompanyId &&
+                    s.BranchId == user.BranchId)
                 .Include(s => s.Company)
                 .Include(s => s.Branch)
                 .Include(s => s.Customer)
+                .AsQueryable();
+
+            // Employees can only see their own sales.
+            if (await _userManager.IsInRoleAsync(user, "Employee"))
+            {
+                query = query.Where(s => s.UserId == user.Id);
+            }
+
+            return await query
                 .OrderByDescending(s => s.SaleDate)
                 .ToListAsync();
         }
 
         public async Task<Sale?> GetByIdAsync(int id)
         {
-            return await _context.Sales
+            var user = await GetCurrentUserAsync();
+
+            var query = _context.Sales
+                .Where(s =>
+                    s.SaleId == id &&
+                    s.CompanyId == user.CompanyId &&
+                    s.BranchId == user.BranchId)
                 .Include(s => s.Company)
                 .Include(s => s.Branch)
                 .Include(s => s.Customer)
                 .Include(s => s.Items)
                     .ThenInclude(i => i.Product)
-                .FirstOrDefaultAsync(s => s.SaleId == id);
+                .AsQueryable();
+
+            // Employees can only open their own sales.
+            if (await _userManager.IsInRoleAsync(user, "Employee"))
+            {
+                query = query.Where(s => s.UserId == user.Id);
+            }
+
+            return await query.FirstOrDefaultAsync();
         }
 
         public async Task<List<Company>> GetActiveCompaniesAsync()
         {
+            var user = await GetCurrentUserAsync();
+
             return await _context.Companies
-                .Where(c => c.IsActive)
+                .Where(c =>
+                    c.CompanyId == user.CompanyId &&
+                    c.IsActive)
                 .OrderBy(c => c.CompanyName)
                 .ToListAsync();
         }
@@ -54,8 +120,23 @@ namespace POSInvoiceSystem.Services
         public async Task<List<Branch>> GetBranchesByCompanyAsync(
             int companyId)
         {
-            return await _context.Branches
-                .Where(b => b.CompanyId == companyId && b.IsActive)
+            var user = await GetCurrentUserAsync();
+
+            if (user.CompanyId != companyId)
+                return new List<Branch>();
+
+            var query = _context.Branches
+                .Where(b =>
+                    b.CompanyId == companyId &&
+                    b.IsActive);
+
+            if (user.BranchId.HasValue)
+            {
+                query = query.Where(b =>
+                    b.BranchId == user.BranchId.Value);
+            }
+
+            return await query
                 .OrderBy(b => b.BranchName)
                 .ToListAsync();
         }
@@ -63,29 +144,67 @@ namespace POSInvoiceSystem.Services
         public async Task<List<Customer>> GetCustomersByCompanyAsync(
             int companyId)
         {
+            var user = await GetCurrentUserAsync();
+
+            if (user.CompanyId != companyId)
+                return new List<Customer>();
+
             return await _context.Customers
-                .Where(c => c.CompanyId == companyId && c.IsActive)
+                .Where(c =>
+                    c.CompanyId == companyId &&
+                    c.IsActive)
                 .OrderBy(c => c.CustomerName)
                 .ToListAsync();
         }
 
-        public async Task<List<Product>> GetProductsByCompanyAsync(
-            int companyId)
+        // Returns only products assigned to the selected branch.
+        public async Task<List<Product>> GetProductsByBranchAsync(
+            int companyId,
+            int branchId)
         {
-            return await _context.Products
-                .Where(p => p.CompanyId == companyId && p.IsActive)
+            var user = await GetCurrentUserAsync();
+
+            if (!CanAccessBranch(user, companyId, branchId))
+                return new List<Product>();
+
+            var branchExists = await _context.Branches.AnyAsync(b =>
+                b.CompanyId == companyId &&
+                b.BranchId == branchId &&
+                b.IsActive);
+
+            if (!branchExists)
+                return new List<Product>();
+
+            return await _context.BranchProducts
+                .Where(bp =>
+                    bp.CompanyId == companyId &&
+                    bp.BranchId == branchId &&
+                    bp.IsActive &&
+                    bp.Product != null &&
+                    bp.Product.IsActive)
+                .Select(bp => bp.Product!)
                 .OrderBy(p => p.ProductName)
                 .ToListAsync();
         }
 
         public async Task<bool> CompleteSaleAsync(SaleViewModel model)
         {
-            if (model.Items == null ||
-                !model.Items.Any() ||
-                model.CompanyId <= 0 ||
+            var user = await GetCurrentUserAsync();
+
+            int companyId = user.CompanyId!.Value;
+
+            if (model.CompanyId != companyId ||
                 model.BranchId <= 0 ||
+                model.Items == null ||
+                !model.Items.Any() ||
                 model.Discount < 0 ||
                 model.TaxAmount < 0)
+            {
+                return false;
+            }
+
+            if (user.BranchId.HasValue &&
+                model.BranchId != user.BranchId.Value)
             {
                 return false;
             }
@@ -104,29 +223,24 @@ namespace POSInvoiceSystem.Services
 
             try
             {
-                var company = await _context.Companies
-                    .FirstOrDefaultAsync(c =>
-                        c.CompanyId == model.CompanyId &&
-                        c.IsActive);
-
                 var branch = await _context.Branches
                     .FirstOrDefaultAsync(b =>
                         b.BranchId == model.BranchId &&
-                        b.CompanyId == model.CompanyId &&
+                        b.CompanyId == companyId &&
                         b.IsActive);
 
-                if (company == null || branch == null)
+                if (branch == null)
                     return false;
 
                 if (model.CustomerId.HasValue)
                 {
-                    var customer = await _context.Customers
+                    var customerExists = await _context.Customers
                         .AnyAsync(c =>
                             c.CustomerId == model.CustomerId.Value &&
-                            c.CompanyId == model.CompanyId &&
+                            c.CompanyId == companyId &&
                             c.IsActive);
 
-                    if (!customer)
+                    if (!customerExists)
                         return false;
                 }
 
@@ -135,9 +249,25 @@ namespace POSInvoiceSystem.Services
                     .Distinct()
                     .ToList();
 
+                // Validate that every product is assigned to this branch.
+                var assignedProductIds = await _context.BranchProducts
+                    .Where(bp =>
+                        bp.CompanyId == companyId &&
+                        bp.BranchId == model.BranchId &&
+                        bp.IsActive &&
+                        productIds.Contains(bp.ProductId) &&
+                        bp.Product != null &&
+                        bp.Product.IsActive)
+                    .Select(bp => bp.ProductId)
+                    .Distinct()
+                    .ToListAsync();
+
+                if (assignedProductIds.Count != productIds.Count)
+                    return false;
+
                 var products = await _context.Products
                     .Where(p =>
-                        p.CompanyId == model.CompanyId &&
+                        p.CompanyId == companyId &&
                         productIds.Contains(p.ProductId) &&
                         p.IsActive)
                     .ToDictionaryAsync(p => p.ProductId);
@@ -168,7 +298,7 @@ namespace POSInvoiceSystem.Services
 
                     saleItems.Add(new SaleItem
                     {
-                        CompanyId = model.CompanyId,
+                        CompanyId = companyId,
                         ProductId = product.ProductId,
                         Quantity = item.Quantity,
                         UnitPrice = product.SellingPrice,
@@ -190,10 +320,10 @@ namespace POSInvoiceSystem.Services
                 if (totalAmount < 0)
                     return false;
 
-                // Load and validate branch stock.
+                // Load stock belonging to this branch only.
                 var stocks = await _context.ProductStocks
                     .Where(s =>
-                        s.CompanyId == model.CompanyId &&
+                        s.CompanyId == companyId &&
                         s.BranchId == model.BranchId &&
                         productIds.Contains(s.ProductId))
                     .ToListAsync();
@@ -203,7 +333,8 @@ namespace POSInvoiceSystem.Services
                     var stock = stocks.FirstOrDefault(s =>
                         s.ProductId == group.Key);
 
-                    int requiredQuantity = (int)group.Sum(i => i.Quantity);
+                    int requiredQuantity =
+                        (int)group.Sum(i => i.Quantity);
 
                     if (stock == null ||
                         stock.QuantityInStock < requiredQuantity)
@@ -212,13 +343,12 @@ namespace POSInvoiceSystem.Services
                     }
                 }
 
-                var userId = _httpContextAccessor.HttpContext?
-                    .User.FindFirstValue(ClaimTypes.NameIdentifier);
+                var now = DateTime.UtcNow;
 
                 // Create sale.
                 var sale = new Sale
                 {
-                    CompanyId = model.CompanyId,
+                    CompanyId = companyId,
                     BranchId = model.BranchId,
                     CustomerId = model.CustomerId,
                     SubTotal = subTotal,
@@ -226,8 +356,8 @@ namespace POSInvoiceSystem.Services
                     TaxAmount = model.TaxAmount,
                     TotalAmount = totalAmount,
                     Status = "Completed",
-                    SaleDate = DateTime.UtcNow,
-                    UserId = userId,
+                    SaleDate = now,
+                    UserId = user.Id,
                     Items = saleItems
                 };
 
@@ -237,7 +367,7 @@ namespace POSInvoiceSystem.Services
 
                 sale.SaleNumber = $"SAL-{sale.SaleId:D6}";
 
-                // Deduct stock and create stock OUT transactions.
+                // Deduct stock and create OUT transactions.
                 foreach (var group in saleItems.GroupBy(i => i.ProductId))
                 {
                     var stock = stocks.First(s =>
@@ -246,38 +376,40 @@ namespace POSInvoiceSystem.Services
                     int quantity = (int)group.Sum(i => i.Quantity);
 
                     stock.QuantityInStock -= quantity;
-                    stock.LastUpdated = DateTime.UtcNow;
+                    stock.LastUpdated = now;
 
                     _context.StockTransactions.Add(
                         new StockTransaction
                         {
-                            CompanyId = model.CompanyId,
+                            CompanyId = companyId,
                             BranchId = model.BranchId,
                             ProductId = group.Key,
                             TransactionType = "OUT",
                             Quantity = quantity,
                             Notes = $"POS Sale: {sale.SaleNumber}",
-                            TransactionDate = DateTime.UtcNow,
-                            UserId = userId
+                            TransactionDate = now,
+                            UserId = user.Id
                         });
                 }
 
-                // Automatically generate invoice.
+                // Generate the invoice automatically.
+                // Do not deduct stock again when this invoice is created.
                 var invoice = new Invoice
                 {
-                    CompanyId = model.CompanyId,
+                    CompanyId = companyId,
                     BranchId = model.BranchId,
                     SaleId = sale.SaleId,
-                    InvoiceDate = DateTime.UtcNow,
-                    DueDate = DateTime.UtcNow,
+                    InvoiceDate = now,
+                    DueDate = now,
                     SubTotal = sale.SubTotal,
-                    Discount = model.Discount,
+                    Discount = totalDiscount,
                     TaxAmount = sale.TaxAmount,
                     TotalAmount = sale.TotalAmount,
                     AmountPaid = 0,
                     Balance = sale.TotalAmount,
                     PaymentStatus = "Unpaid",
-                    Status = "Issued"
+                    Status = "Issued",
+                    InvoiceNumber = string.Empty
                 };
 
                 _context.Invoices.Add(invoice);
@@ -287,13 +419,12 @@ namespace POSInvoiceSystem.Services
                 invoice.InvoiceNumber =
                     $"INV-{invoice.InvoiceId:D6}";
 
-                // Create invoice items.
                 foreach (var item in saleItems)
                 {
                     _context.InvoiceItems.Add(
                         new InvoiceItem
                         {
-                            CompanyId = model.CompanyId,
+                            CompanyId = companyId,
                             InvoiceId = invoice.InvoiceId,
                             ProductId = item.ProductId,
                             Quantity = item.Quantity,
